@@ -1,11 +1,16 @@
 // Fields for keys on a Home Assistant entity:
 // <hac-ha-attribute setting="attribute" entity-setting="entityId" [fallback-setting="entityId"]>
-//   picks the state or one of the entity's attributes, each with its current value.
+//   picks the state or one of the entity's attributes, each with its current value. With
+//   none-label it is an optional line: "None" turns the line off, "Another entity …" turns it on
+//   and goes to the <hac-ha-entity> of entity-setting.
 // <hac-ha-entity setting="secondEntityId" placeholder="…">: another entity id, typed with
 //   suggestions from all of HA's entities; empty means the key's own entity.
 import { escapeHtml, nextRequestId, sd, t } from "@rocklobster42195/streamdeck-kit/pi";
-import { STATE_ATTRIBUTE } from "../ha/lines";
+import { optionalLine, STATE_ATTRIBUTE } from "../ha/lines";
 import type { PiPush } from "../pi/protocol";
+
+/** The choice that leads to the entity field instead of being stored. */
+const OTHER_ENTITY = "@other";
 
 const str = (v: unknown): string => (typeof v === "string" ? v.trim() : "");
 
@@ -31,7 +36,7 @@ export class HacHaAttribute extends HTMLElement {
     connectedCallback(): void {
         this.classList.add("pi-field");
         this.innerHTML = fieldMarkup(this.getAttribute("label") ?? "pi.attribute", `<select class="pi-input hac-ha-attribute"></select>`, this.getAttribute("hint"));
-        this.querySelector("select")!.addEventListener("change", (e) => sd.setSetting(this.setting, (e.target as HTMLSelectElement).value));
+        this.querySelector("select")!.addEventListener("change", (e) => this.choose((e.target as HTMLSelectElement).value));
         this.offs.push(
             sd.onSettings(() => this.load()),
             sd.onMessage((msg: PiPush) => {
@@ -69,17 +74,31 @@ export class HacHaAttribute extends HTMLElement {
         this.render();
     }
 
+    private choose(value: string): void {
+        const entitySetting = this.getAttribute("entity-setting") ?? "entityId";
+        if (value === OTHER_ENTITY) {
+            // The line is on from here (its state, until an attribute is chosen), which shows the entity field
+            if (!str((sd.settings as Record<string, unknown>)[this.setting])) sd.setSetting(this.setting, STATE_ATTRIBUTE);
+            this.render();
+            setTimeout(() => document.querySelector<HTMLInputElement>(`hac-ha-entity[setting="${entitySetting}"] input`)?.focus());
+        } else if (!value && this.hasAttribute("none-label")) sd.setSettings({ [this.setting]: "", [entitySetting]: "" });
+        else sd.setSetting(this.setting, value);
+    }
+
     private render(): void {
-        const current = str((sd.settings as Record<string, unknown>)[this.setting]);
-        const stateLabel = `${t("pi.attribute_state")}${this.state !== undefined ? ` (${this.state})` : ""}`;
-        // An optional line: empty means no line, so the state is a choice of its own. With an entity
-        // of its own the line is on anyway, and empty means that entity's state.
         const s = sd.settings as Record<string, unknown>;
-        const optional = this.hasAttribute("none-label") && !str(s[this.getAttribute("entity-setting") ?? ""]);
-        const first = optional ? [{ value: "", label: t(this.getAttribute("none-label")!) }, { value: STATE_ATTRIBUTE, label: stateLabel }] : [{ value: "", label: stateLabel }];
+        const optional = this.hasAttribute("none-label");
+        const line = optionalLine(str(s[this.setting]), str(s[this.getAttribute("entity-setting") ?? ""]));
+        const current = optional ? (line.on ? (line.attribute ?? STATE_ATTRIBUTE) : "") : str(s[this.setting]);
+        const stateLabel = `${t("pi.attribute_state")}${this.state !== undefined ? ` (${this.state})` : ""}`;
+        // An optional line: empty means no line, so the state is a choice of its own
+        const first = optional
+            ? [{ value: "", label: t(this.getAttribute("none-label")!) }, { value: STATE_ATTRIBUTE, label: stateLabel }]
+            : [{ value: "", label: stateLabel }];
         const options = [...first, ...this.attrs.map((a) => ({ value: a.name, label: `${a.name} (${a.value})` }))];
         // A chosen attribute the entity doesn't report right now stays selectable
         if (current && !options.some((o) => o.value === current)) options.push({ value: current, label: current });
+        if (optional) options.push({ value: OTHER_ENTITY, label: t("pi.other_entity") });
         const select = this.querySelector("select")!;
         select.innerHTML = options.map((o) => `<option value="${escapeHtml(o.value)}"${o.value === current ? " selected" : ""}>${escapeHtml(o.label.length > 60 ? `${o.label.slice(0, 59)}…` : o.label)}</option>`).join("");
     }

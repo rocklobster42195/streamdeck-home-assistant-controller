@@ -6,10 +6,11 @@ All notable changes to the Home Assistant Controller are documented here.
 
 ### Added
 - **Switch key: "Ask first".** The first press shows "Press again" for 3 seconds, only a second press switches. **Automatic (the default) asks before a lock is unlocked or a garage door or gate is opened** (device class `garage` or `gate` in Home Assistant); locking and closing act at once. "Always" and "Never" are in the settings window. **Keys for locks and gates you already have need two presses to open after this update.**
-
 - **Switch key: "Colour when off".** With a colour, a key that is off gets a tinted plate, frame and icon in it, e.g. red for a door that isn't locked; "Automatic" (the default) keeps it grey. Locks and covers name the two colours after their states (locked/unlocked, open/closed).
 
 ### Changed
+- **The settings have one order for every action, what you need most first:** Device, Content (the name and the lines the key shows), Appearance (look, icon, colours), On press. Advanced, Connections and the Slider's "Panorama from Home Assistant" are folded away at the end; Connections opens by itself when a connection doesn't work. Your settings stay as they are.
+- **First and second line are directly under each other, also in the short panel.** Unit and decimals sit side by side, and the second line's details show only once it is chosen. "Another entity …" in the list leads to the field for it, and "None" switches the line off in one step.
 - **The Home Assistant token and the MQTT password are stored encrypted on Windows**, as the proxy password already was (DPAPI, only readable by your account on this PC). What is saved is converted at the first start. On another PC or account, enter them again. Where encryption isn't possible they stay plain text, and the field says so.
 - Kit 0.1.0-alpha.44.
 

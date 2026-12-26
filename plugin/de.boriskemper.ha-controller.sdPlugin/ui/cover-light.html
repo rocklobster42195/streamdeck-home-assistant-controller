@@ -18,19 +18,32 @@
     <pi-multi-select setting="lamps" source="color-lights" label-setting="lampNames" empty="pi.no_lamps"></pi-multi-select>
   </pi-section>
 
-  <pi-section title="pi.player">
-    <pi-select setting="player" source="players" placeholder="kit.player_active_all"></pi-select>
-  </pi-section>
-
-  <pi-section title="pi.display">
+  <pi-section title="pi.content">
     <pi-field setting="label" label="pi.label"></pi-field>
-    <pi-range setting="transition" min="0" max="10" step="1" default="2" unit="s" label="pi.transition"></pi-range>
-    <pi-range setting="brightness" min="0" max="100" step="5" default="0" unit="%" label="pi.brightness" hint="pi.brightness_hint"></pi-range>
+    <div>
+      <div class="hac-sub" data-i18n="pi.player"></div>
+      <div class="hac-select"><pi-select setting="player" source="players" placeholder="kit.player_active_all"></pi-select></div>
+    </div>
   </pi-section>
 
-  <div id="connections" class="hac-connections">
-    <hac-ha-card></hac-ha-card>
-  </div>
+  <pi-section title="pi.on_press">
+    <div>
+      <pi-range setting="brightness" min="0" max="100" step="5" default="0" unit="%" label="pi.brightness"></pi-range>
+      <div class="pi-hint hac-sub-hint" data-i18n="pi.brightness_hint"></div>
+    </div>
+    <pi-range class="pi-win" setting="transition" min="0" max="10" step="1" default="2" unit="s" label="pi.transition"></pi-range>
+  </pi-section>
+
+  <pi-more></pi-more>
+  <hac-sources class="pi-pi-only"></hac-sources>
+
+  <hac-fold id="connections" class="pi-win" title="pi.connections" connections>
+    <div class="hac-connections">
+      <hac-ha-card></hac-ha-card>
+      <hac-connection-card></hac-connection-card>
+      <hac-device-card></hac-device-card>
+    </div>
+  </hac-fold>
 
   <div class="pi-footer"><span data-plugin-version>HA-C</span></div>
 </body>

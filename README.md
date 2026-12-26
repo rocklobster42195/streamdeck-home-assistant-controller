@@ -108,7 +108,7 @@ Sets a value by turning: a lamp's brightness, a thermostat's setpoint, a blind's
 
 ## The settings: short panel and settings window
 
-Stream Deck's settings panel is narrow, so HA-C keeps it short: the device, how the key looks, and the connection in one line. **More settings …** opens a bigger **settings window** with everything else, and a menu to jump between its sections (Value, Display, Icons, Colours, Panorama, Connections …).
+Stream Deck's settings panel is narrow, so HA-C keeps it short: the device, the name and the lines the key shows, how it looks, and the connection in one line. **More settings …** opens a bigger **settings window** with everything else. It has the same order for every action, what you need most first: **Device**, **Content** (the name and the lines), **Appearance** (look, icon, colours) and **On press**. What you rarely need is folded away at the end (Advanced, Connections); a menu at the top jumps to each section.
 
 - While a key isn't set up yet, the button is blue and says **Set up …**.
 - The window belongs to the key whose settings are open; it closes when you click another key in Stream Deck.

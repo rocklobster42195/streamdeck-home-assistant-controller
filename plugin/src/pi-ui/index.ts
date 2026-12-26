@@ -1,11 +1,13 @@
 // Entry of the property inspector bundle (ui/pi.js): the kit's components plus HA-C's connection
 // cards (Home Assistant, MQTT broker), topic field and JSON field picker. The same page runs as the
 // short PI and, with "?window", as the settings window (the kit's src/pi/window.ts).
-import { definePiComponents, initConditionalVisibility, initSettingsWindow, isSettingsWindow, sd, settingsWindowShown, translateDom, type PiChoice, type PiChoiceOption } from "@rocklobster42195/streamdeck-kit/pi";
-import { mdiCancel, mdiChartDonut, mdiCircleSlice5, mdiFormatText, mdiGauge, mdiHorseshoe, mdiSend, mdiToggleSwitchOutline } from "@mdi/js";
+import { definePiComponents, initChoiceOptions, initConditionalVisibility, initSettingsWindow, isSettingsWindow, sd, settingsWindowShown, translateDom } from "@rocklobster42195/streamdeck-kit/pi";
+import { CHOICE_ICONS } from "./choice-icons";
 import { HacConnectionCard, HacHaCard } from "./connection-card";
 import { HacDeviceCard } from "./device-card";
 import { HacDevice } from "./device-picker";
+import { initFilledVisibility } from "./filled";
+import { HacFold, initFolds } from "./fold";
 import { HacHaAttribute, HacHaEntity } from "./ha-fields";
 import { HacJsonField } from "./json-field";
 import { HacSecret } from "./secret-field";
@@ -15,13 +17,12 @@ import { initStateLabels } from "./state-labels";
 import { HacTest } from "./test-button";
 import { HacTopic } from "./topic-field";
 
-/** MDI paths for <pi-choice data-options='[{"icon":"…"}]'> tiles. */
-const CHOICE_ICONS: Record<string, string> = { text: mdiFormatText, gauge: mdiGauge, none: mdiCancel, toggle: mdiToggleSwitchOutline, send: mdiSend, ring: mdiChartDonut, open: mdiHorseshoe, pie: mdiCircleSlice5 };
-
 initStatesCurrent();
 
 sd.onReady(() => {
     translateDom();
+    // Before the others: it moves its children
+    customElements.define("hac-fold", HacFold);
     definePiComponents();
     customElements.define("hac-ha-card", HacHaCard);
     customElements.define("hac-device-card", HacDeviceCard);
@@ -35,11 +36,10 @@ sd.onReady(() => {
     customElements.define("hac-secret", HacSecret);
     customElements.define("hac-sources", HacSources);
     customElements.define("hac-states-summary", HacStatesSummary);
-    document.querySelectorAll<PiChoice & HTMLElement>("pi-choice[data-options]").forEach((el) => {
-        const raw = JSON.parse(el.dataset.options ?? "[]") as PiChoiceOption[];
-        el.options = raw.map((o) => ({ ...o, icon: o.icon ? CHOICE_ICONS[o.icon] : undefined }));
-    });
+    initChoiceOptions(CHOICE_ICONS);
     initConditionalVisibility();
+    initFilledVisibility();
+    initFolds();
     initStateLabels();
     sd.sendToPlugin({ event: "pi-ready" });
     const version = document.querySelector<HTMLElement>("[data-plugin-version]");

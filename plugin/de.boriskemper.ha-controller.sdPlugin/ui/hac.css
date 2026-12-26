@@ -66,6 +66,26 @@ hac-device { display: flex; flex-direction: column; gap: 6px; }
 .hac-badge-ha { background: rgba(3, 169, 244, 0.18); color: #6cc4ff; }
 .hac-badge-mqtt { background: rgba(156, 106, 222, 0.2); color: #c9a6f5; }
 
+/* Folded sections (<hac-fold>), looking like the kit's Diagnostics field */
+hac-fold { display: block; scroll-margin-top: calc(var(--pi-window-nav-height, 76px) + 8px); }
+.hac-fold > summary { padding: 10px 12px; cursor: pointer; font-weight: 600; color: var(--pi-text-2); }
+.hac-fold > summary:hover { color: var(--pi-text); }
+.hac-fold-body { display: flex; flex-direction: column; }
+.hac-fold-body > * + * { border-top: 1px solid var(--pi-card-border); }
+.hac-fold-body > .pi-field + .pi-field, .hac-fold-body > .pi-pair { border-top: none; }
+.hac-fold-body > .hac-connections { padding: 12px; }
+
+/* A heading inside a card (value colours, ask first, states) */
+.hac-sub { padding: 10px 12px 0; font-size: 11px; color: var(--pi-text-3); }
+.pi-card > .hac-sub + * { border-top: none; }
+.hac-sub-hint { padding: 4px 12px 10px; }
+
+.hac-select { padding: 4px 12px 12px; }
+
+/* The short PI keeps topic fields small */
+body:not(.pi-window):not(.pi-inline) .hac-explore { display: none; }
+body:not(.pi-window):not(.pi-inline) .hac-fields { max-height: 110px; }
+
 /* Short PI and settings window: the kit's (pi-theme.css, src/pi/window.ts); HA-C's own parts */
 .hac-sources { display: flex; flex-direction: column; gap: 2px; }
 .hac-source-row { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 12px; background: var(--pi-card, transparent); border: 1px solid var(--pi-control-border); border-radius: var(--pi-radius); color: inherit; font: inherit; cursor: pointer; text-align: left; }

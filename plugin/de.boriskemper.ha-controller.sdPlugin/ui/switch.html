@@ -24,38 +24,46 @@
     <hac-test></hac-test>
   </pi-section>
 
-  <pi-section title="pi.display">
+  <pi-section title="pi.content">
     <pi-field setting="label" label="pi.label" placeholder="pi.label_placeholder"></pi-field>
     <pi-toggle setting="hideLabel" label="pi.hide_label"></pi-toggle>
+    <div data-show-when="source=ha" data-show-default="mqtt">
+      <hac-ha-attribute setting="valueAttribute" entity-setting="valueEntityId" fallback-setting="entityId" label="pi.value_line" none-label="pi.no_line" hint="pi.value_line_ha_hint"></hac-ha-attribute>
+      <div class="pi-win" data-show-filled="ha:valueAttribute,ha:valueEntityId,mqtt:valueTopic">
+        <hac-ha-entity setting="valueEntityId" label="pi.entity_from" placeholder="pi.same_entity"></hac-ha-entity>
+        <div class="pi-pair pi-win">
+          <pi-field setting="valueUnit" label="pi.unit" placeholder="pi.unit_from_ha"></pi-field>
+          <pi-field setting="valueDecimals" label="pi.decimals" placeholder="pi.decimals_placeholder"></pi-field>
+        </div>
+      </div>
+    </div>
+    <div data-show-when="source=mqtt" data-show-default="mqtt">
+      <hac-topic setting="valueTopic" label="pi.value_line" placeholder="pi.topic_search_placeholder" hint="pi.value_line_hint"></hac-topic>
+      <div data-show-filled="ha:valueAttribute,ha:valueEntityId,mqtt:valueTopic">
+        <hac-json-field setting="valueField" topic-setting="valueTopic" label="pi.field"></hac-json-field>
+        <div class="pi-pair pi-win">
+          <pi-field setting="valueUnit" label="pi.unit" placeholder="pi.unit_placeholder"></pi-field>
+          <pi-field setting="valueDecimals" label="pi.decimals" placeholder="pi.decimals_placeholder"></pi-field>
+        </div>
+      </div>
+    </div>
+  </pi-section>
+
+  <pi-section title="pi.appearance">
     <pi-color setting="colorOn" default="#F7A600" label="pi.color_on" data-state-color="on"></pi-color>
     <pi-color setting="colorOff" default="auto" auto label="pi.color_off" data-state-color="off"></pi-color>
     <pi-toggle class="pi-win" setting="colorCaption" label="pi.color_caption" hint="pi.color_caption_hint"></pi-toggle>
-  </pi-section>
-
-  <pi-section class="pi-win" title="pi.icons">
-    <pi-icon-picker setting="iconOn" default-icon="mdiLightbulbOnOutline" hint="pi.icon_on"></pi-icon-picker>
-    <pi-icon-picker setting="iconOff" default-icon="mdiLightbulbOutline" hint="pi.icon_off"></pi-icon-picker>
-  </pi-section>
-
-  <pi-section class="pi-win" title="pi.value_line">
-    <div data-show-when="source=ha" data-show-default="mqtt">
-      <hac-ha-entity setting="valueEntityId" label="pi.entity" placeholder="pi.same_entity"></hac-ha-entity>
-      <hac-ha-attribute setting="valueAttribute" entity-setting="valueEntityId" fallback-setting="entityId" none-label="pi.no_line" hint="pi.value_line_ha_hint"></hac-ha-attribute>
+    <pi-icon-picker class="pi-win" setting="iconOn" default-icon="mdiLightbulbOnOutline" hint="pi.icon_on"></pi-icon-picker>
+    <pi-icon-picker class="pi-win" setting="iconOff" default-icon="mdiLightbulbOutline" hint="pi.icon_off"></pi-icon-picker>
+    <div class="pi-win" data-show-filled="ha:valueAttribute,ha:valueEntityId,mqtt:valueTopic">
+      <div class="hac-sub" data-i18n="pi.value_colors"></div>
+      <div class="pi-hint hac-sub-hint" data-i18n="pi.value_colors_hint"></div>
+      <pi-thresholds setting="valueThresholds" base-setting="colorOn" base-default="#F7A600" unit-setting="valueUnit" default-min="0" default-max="100"></pi-thresholds>
     </div>
-    <div data-show-when="source=mqtt" data-show-default="mqtt">
-      <hac-topic setting="valueTopic" label="pi.value_topic" placeholder="pi.topic_search_placeholder" hint="pi.value_line_hint"></hac-topic>
-      <hac-json-field setting="valueField" topic-setting="valueTopic" label="pi.field"></hac-json-field>
-    </div>
-    <pi-field setting="valueUnit" label="pi.unit" placeholder="pi.unit_placeholder"></pi-field>
-    <pi-field setting="valueDecimals" label="pi.decimals" placeholder="pi.decimals_placeholder"></pi-field>
   </pi-section>
 
-  <pi-section class="pi-win" title="pi.value_colors">
-    <div class="pi-hint hac-help" data-i18n="pi.value_colors_hint"></div>
-    <pi-thresholds setting="valueThresholds" base-setting="colorOn" base-default="#F7A600" unit-setting="valueUnit" default-min="0" default-max="100"></pi-thresholds>
-  </pi-section>
-
-  <pi-section class="pi-win" title="pi.ask_first">
+  <pi-section class="pi-win" title="pi.on_press">
+    <div class="hac-sub" data-i18n="pi.ask_first"></div>
     <pi-choice setting="askFirst" default="auto" columns="3" data-options='[
       {"value":"auto","label":"pi.ask_auto"},
       {"value":"always","label":"pi.ask_always"},
@@ -64,7 +72,7 @@
     <div class="pi-hint pi-padded" data-i18n="pi.ask_hint"></div>
   </pi-section>
 
-  <pi-section class="pi-win" title="pi.advanced" data-show-when="source=mqtt" data-show-default="mqtt">
+  <hac-fold class="pi-win" title="pi.advanced" data-show-when="source=mqtt" data-show-default="mqtt">
     <hac-topic no-explore setting="commandTopic" label="pi.command_topic" placeholder="pi.command_topic_placeholder" hint="pi.command_topic_hint"></hac-topic>
     <pi-field setting="template" label="pi.template" placeholder='{"state":"{value}"}' hint="pi.template_hint"></pi-field>
     <pi-field setting="commandOn" label="pi.command_on" placeholder="pi.same_as_state"></pi-field>
@@ -76,16 +84,18 @@
       {"value":"1","label":"QoS 1"},
       {"value":"2","label":"QoS 2"}
     ]'></pi-choice>
-  </pi-section>
+  </hac-fold>
 
   <pi-more ready-when="entityId,stateTopic,commandTopic" setup-hint="pi.set_up_hint"></pi-more>
   <hac-sources class="pi-pi-only"></hac-sources>
 
-  <div id="connections" data-window-section="pi.connections" class="pi-win hac-connections">
-    <hac-ha-card></hac-ha-card>
-    <hac-connection-card></hac-connection-card>
-    <hac-device-card></hac-device-card>
-  </div>
+  <hac-fold id="connections" class="pi-win" title="pi.connections" connections>
+    <div class="hac-connections">
+      <hac-ha-card></hac-ha-card>
+      <hac-connection-card></hac-connection-card>
+      <hac-device-card></hac-device-card>
+    </div>
+  </hac-fold>
 
   <div class="pi-footer"><span data-plugin-version>HA-C</span></div>
 </body>

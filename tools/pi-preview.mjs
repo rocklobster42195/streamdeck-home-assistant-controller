@@ -98,7 +98,7 @@ wss.on("connection", (ws) => {
                     const saved = (set) => ({ set: !!set, encrypted: !!set });
                     toPi({ event: "secrets", secrets: { haToken: saved(scenario.global.haTokenProtected), brokerPassword: saved(scenario.global.brokerUser), proxyPassword: saved(false) } });
                     // The Slider's Panorama section: a row with dials of three plugins
-                    toPi({ event: "panorama-row", device: "deck", effect: "particles", settings: { savedSpeed: 2 }, effects: PANORAMA_EFFECTS, dials: [
+                    toPi({ event: "panorama-row", device: "deck", effect: "particles", settings: { savedSpeed: 2 }, color: "default", covers: [], effects: PANORAMA_EFFECTS, dials: [
                         { column: 0, plugin: "MA-C", label: "Living Room", member: true, self: false },
                         { column: 1, plugin: "HA-C", label: "Heizung Bad", member: true, self: true },
                         { column: 2, plugin: "XR-C", label: "Vocals", member: false, self: false },
@@ -129,6 +129,10 @@ wss.on("connection", (ws) => {
                     ] }), 1500);
                 } else if (p.event === "test-switch") {
                     setTimeout(() => toPi({ event: "test-result", requestId: p.requestId, result: { outcome: "no-answer", sent: { topic: "cmnd/plug1/POWER", payload: "OFF" }, reported: "ON" } }), 1200);
+                } else if (p.event === "ha-attributes") {
+                    toPi({ event: "ha-attributes-result", requestId: p.requestId, state: "21.4", attributes: [{ name: "humidity", value: "48" }, { name: "battery", value: "91" }] });
+                } else if (p.event === "ha-entity-list") {
+                    toPi({ event: "ha-entity-list-result", requestId: p.requestId, entities: [{ id: "sensor.bad_feuchte", name: "Bad Feuchte" }, { id: "light.flur", name: "Flur Deckenlicht" }] });
                 } else if (p.event === "devices") {
                     const haUp = scenario.ha.state === "online";
                     const all = [

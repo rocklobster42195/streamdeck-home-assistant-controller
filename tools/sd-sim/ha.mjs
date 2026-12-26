@@ -23,6 +23,7 @@ const server = createServer(aedes.handle);
 await new Promise((r) => server.listen(0, "127.0.0.1", r));
 
 const entities = {
+    "lock.back": { s: "unlocked", a: { friendly_name: "Kellertür" } },
     "lock.door": { s: "locked", a: { friendly_name: "Haustür" } },
     "cover.garage": { s: "closed", a: { friendly_name: "Garage", device_class: "garage", supported_features: 3 } },
     "cover.blind": { s: "closed", a: { friendly_name: "Rollladen", device_class: "shutter", supported_features: 15, current_position: 0 } },
@@ -55,6 +56,7 @@ const add = () => ({
     garage: sim.add("switch", { source: "ha", entityId: "cover.garage" }, { column: 1 }),
     blind: sim.add("switch", { source: "ha", entityId: "cover.blind" }, { column: 2 }),
     never: sim.add("switch", { source: "ha", entityId: "lock.door", askFirst: "never" }, { column: 3 }),
+    back: sim.add("switch", { source: "ha", entityId: "lock.back", colorOn: "#3ddc84", colorOff: "#e30018" }, { column: 0, row: 1 }),
     bath: sim.add("slider", { source: "ha", entityId: "climate.bath" }, { column: 0, controller: "Encoder" }),
 });
 const count = (c) => calls.filter((x) => x === c).length;

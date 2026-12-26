@@ -11,6 +11,7 @@ import { HacJsonField } from "./json-field";
 import { HacSecret } from "./secret-field";
 import { HacSources, HacStatesSummary } from "./more";
 import { initStatesCurrent } from "./states-current";
+import { initStateLabels } from "./state-labels";
 import { HacTest } from "./test-button";
 import { HacTopic } from "./topic-field";
 
@@ -39,6 +40,7 @@ sd.onReady(() => {
         el.options = raw.map((o) => ({ ...o, icon: o.icon ? CHOICE_ICONS[o.icon] : undefined }));
     });
     initConditionalVisibility();
+    initStateLabels();
     sd.sendToPlugin({ event: "pi-ready" });
     const version = document.querySelector<HTMLElement>("[data-plugin-version]");
     if (version) version.textContent = `HA-C ${sd.info?.plugin.version ?? ""}`.trim();

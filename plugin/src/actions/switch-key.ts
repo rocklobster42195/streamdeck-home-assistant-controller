@@ -29,6 +29,8 @@ export type SwitchKeySettings = TopicKeySettings &
         iconOn?: string;
         iconOff?: string;
         colorOn?: string;
+        /** Colour while off (an unlocked door); empty or "auto": grey. */
+        colorOff?: string;
         /** Ask for a second press: before unlocking or opening a gate ("auto", the default), always or never. */
         askFirst?: "auto" | "always" | "never";
         label?: string;
@@ -142,6 +144,7 @@ export class SwitchKey extends TopicKey<SwitchKeySettings> {
             iconOn,
             iconOff,
             colorOn,
+            colorOff: s.colorOff && s.colorOff !== "auto" ? s.colorOff : undefined,
             label: this.label(inst, fromHa ? haName(e) : undefined),
             value: value ? `${value.text ?? "–"}${value.unit ? ` ${value.unit}` : ""}` : undefined,
             colorCaption: s.colorCaption === true,

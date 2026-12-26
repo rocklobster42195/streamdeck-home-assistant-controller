@@ -58,7 +58,7 @@ Everything else is optional and waits behind **More settings …**.
 
 Switches a light, plug or anything else with two states, and shows the state the device reports.
 
-- **On:** a tinted plate and a rounded frame in the key's colour (Yellow Sea by default), the icon in that colour. **Off:** grey. **Unavailable:** dimmed with a red cloud.
+- **On:** a tinted plate and a rounded frame in the key's colour (Yellow Sea by default), the icon in that colour. **Off:** grey, or the same in a colour of its own (**Colour when off**), e.g. red for a door that isn't locked. **Unavailable:** dimmed with a red cloud.
 - After a press the key shows the new state at once. If the device doesn't confirm within 3 seconds, the key goes back, so it never shows something that didn't happen.
 - **Value line (optional):** a second value under the icon, e.g. the plug's power "42 W", from the same device or another one, also from an attribute. With colour ranges the key takes the colour of the range the value is in (green, red from 1000 W).
 - **Ask first:** unlocking a lock or opening a garage door or gate takes a second press within 3 seconds ("Press again"); locking and closing act at once. In the settings window you can have a key always ask, or never. *How it works:* garage doors and gates are recognised by their device class in Home Assistant (`garage`, `gate`). In a multi action the key never asks.

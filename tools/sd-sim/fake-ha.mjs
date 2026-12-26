@@ -3,9 +3,11 @@
 import { createRequire } from "node:module";
 const { WebSocketServer } = createRequire(import.meta.url)("ws");
 
-/** `onCall({ domain, service, id, data })` lets a test move its devices. */
-export async function fakeHa(entities, onCall = () => {}) {
+/** `onCall({ domain, service, id, data })` lets a test move its devices; `admin: false`: the token may not use events. */
+export async function fakeHa(entities, onCall = () => {}, { admin = true } = {}) {
     const calls = [];
+    /** Events fired on the bus: [type, data]. */
+    const fired = [];
     const wss = new WebSocketServer({ port: 0, path: "/api/websocket" });
     await new Promise((r) => wss.on("listening", r));
     wss.on("connection", (ws) => {
@@ -17,6 +19,13 @@ export async function fakeHa(entities, onCall = () => {}) {
                     send(msg.access_token === "good-token" ? { type: "auth_ok", ha_version: "2026.9.4" } : { type: "auth_invalid", message: "no" });
                     continue;
                 }
+                const isEvent = msg.type === "fire_event" || msg.type === "subscribe_events";
+                if (isEvent && !admin) {
+                    send({ id: msg.id, type: "result", success: false, error: { code: "unauthorized", message: "Unauthorized" } });
+                    continue;
+                }
+                if (msg.type === "fire_event") fired.push([msg.event_type, msg.event_data]);
+                if (msg.type === "subscribe_events") (ws.follows ??= new Map()).set(msg.id, msg.event_type);
                 const result = msg.type === "get_config" ? { unit_system: { temperature: "°F" } } : msg.type.endsWith("/list") ? [] : msg.type.startsWith("frontend/") ? { resources: {} } : null;
                 if (msg.type === "call_service") calls.push(`${msg.domain}.${msg.service} ${msg.target?.entity_id}`);
                 send({ id: msg.id, type: "result", success: true, result });
@@ -30,6 +39,11 @@ export async function fakeHa(entities, onCall = () => {}) {
     return {
         url: `http://127.0.0.1:${wss.address().port}`,
         calls,
+        fired,
+        /** An event on the bus, e.g. from an automation. */
+        emit(type, data) {
+            for (const c of wss.clients) for (const [id, t] of c.follows ?? []) if (t === type) c.send(JSON.stringify({ id, type: "event", event: { event_type: type, data } }));
+        },
         count: (c) => calls.filter((x) => x === c).length,
         /** Change an entity's state and attributes. */
         set(id, s, a = {}) {

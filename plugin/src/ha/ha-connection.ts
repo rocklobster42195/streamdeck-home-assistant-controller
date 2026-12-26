@@ -80,6 +80,8 @@ export class HaConnection {
     /** The language for state texts: Stream Deck's ("de", "en", …). */
     language = "en";
     private readonly iconListeners = new Set<() => void>();
+    /** Events on HA's bus HA-C follows (see onEvent). */
+    private readonly eventListeners: { type: string; fn: (data: Record<string, unknown>) => void }[] = [];
 
     constructor(private readonly log: Logger = console) {}
 
@@ -217,6 +219,30 @@ export class HaConnection {
         }
     }
 
+    /** Fire an event on HA's bus; false when not connected or refused (HA only lets administrators do it). */
+    async fireEvent(type: string, data: Record<string, unknown>): Promise<boolean> {
+        const conn = this.connection;
+        if (!conn) return false;
+        try {
+            await conn.sendMessagePromise({ type: "fire_event", event_type: type, event_data: data });
+            return true;
+        } catch (e) {
+            this.log.warn(`[ha] event ${type}: ${JSON.stringify(e)}`);
+            return false;
+        }
+    }
+
+    /** Follow an event type on HA's bus, on this and every later connection. */
+    onEvent(type: string, fn: (data: Record<string, unknown>) => void): void {
+        const listener = { type, fn };
+        this.eventListeners.push(listener);
+        if (this.connection) this.follow(this.connection, listener);
+    }
+
+    private follow(conn: Connection, { type, fn }: (typeof this.eventListeners)[number]): void {
+        conn.subscribeEvents<{ data?: Record<string, unknown> }>((e) => fn(e.data ?? {}), type).catch((e: unknown) => this.log.info(`[ha] can't follow ${type} (the token's user is no administrator?): ${JSON.stringify(e)}`));
+    }
+
     onState(fn: () => void): () => void {
         this.stateListeners.add(fn);
         return () => this.stateListeners.delete(fn);
@@ -343,6 +369,8 @@ export class HaConnection {
         });
         this.log.info(`[ha] connected to ${address.url}${this.proxied ? " via proxy" : ""} (Home Assistant ${conn.haVersion})`);
         this.setState("online");
+        // The library subscribes again by itself after a reconnect
+        for (const l of this.eventListeners) this.follow(conn, l);
         // Only now: the icons need the registry, which is read through the online connection
         void this.loadUnits(conn, attempt);
         void this.loadIcons(conn, attempt);

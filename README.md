@@ -53,6 +53,8 @@ Everything else is optional and waits behind **More settings …**.
 | [Trigger](#trigger-key) | key | a scene, script, button or automation; a fixed MQTT command |
 | [Multi-state](#multi-state-key) | key | stepping through a list: a fan's speeds, a heating mode, scenes |
 | [Slider](#slider-dial-stream-deck--only) | dial | brightness, a thermostat's setpoint, a blind's position, a number |
+| [Event](#event-key-and-dial) | key, dial | starting your own automations: press, double press, long press, turning |
+| [Message](#message-key) | key | messages from Home Assistant, e.g. that the washing machine is done |
 
 ### Switch *(key)*
 
@@ -117,6 +119,45 @@ Sets a value by turning: a lamp's brightness, a thermostat's setpoint, a blind's
 - **Garage doors and gates** ask before they open: a push shows "Press again", and turning up shows the position and waits for a push. Closing acts at once.
 - **With MQTT:** enter the device's range as minimum and maximum. Devices count brightness differently (zigbee2mqtt 0–254, Homematic 0–255, others 0–100); with **Show in percent** the dial shows 0–100 % and sends in the device's range. With an actual-value topic it becomes a thermostat.
 - **Effects behind the dial:** see [Panorama effects](#panorama-effects-behind-the-dials).
+
+### Event *(key and dial)*
+
+Switches nothing itself: it tells Home Assistant how it was used, and your automation does the rest. A key reports `press`, `double_press` and `long_press`; a dial also `rotate_left` and `rotate_right` with the number of `ticks`.
+
+1. Give the key a **name**. Home Assistant knows it by that; the same name on several pages is the same key.
+2. In the settings window, under **In Home Assistant**, copy the trigger into your automation:
+
+```yaml
+triggers:
+  - trigger: event
+    event_type: ha_c_key_pressed
+    event_data:
+      key: "Desk"
+      type: press
+```
+
+- **Recognise double presses** delays a single press by 0.3 seconds. Without it, a press is reported as soon as you let go.
+- A check mark confirms that Home Assistant got it, an exclamation mark on red says it didn't. A dial shows what it reported.
+- **As an entity:** with an MQTT broker that Home Assistant uses too, and **Show Stream Deck in Home Assistant** in Connections, each key is also an `event` entity (e.g. `event.stream_deck_desk`) on a device for its Stream Deck. A renamed key gets a new entity, the old one goes; one you deleted goes after 90 days, or when you switch the option off.
+
+### Message *(key)*
+
+Shows messages from your automations. A new one flashes for 3 seconds and stays until you press the key, or for the minutes you set. Several are kept, newest first, with a count in the corner; a press brings back the one before. Messages also arrive while another page is shown; they are gone after a restart of Stream Deck.
+
+```yaml
+actions:
+  - event: ha_c_message
+    event_data:
+      message: "The washing machine is done"
+      icon: mdi:washing-machine
+      color: "#F7A600"
+```
+
+- **Only `message` is needed.** Also possible: `title`, `duration` (seconds), `tag` (replaces the message with the same tag) and `deck` (the Stream Deck's name; otherwise all).
+- **Clear a message:** send an empty `message` with its `tag`, e.g. once the garage door is closed again. Without a tag it clears all.
+- **With MQTT:** each Stream Deck with a Message key also gets a `notify` entity, for `notify.send_message`.
+
+*How it works:* both actions use Home Assistant's event bus over the connection HA-C already has. Home Assistant only allows that for administrators, so the token has to belong to one. The `event` and `notify` entities come through MQTT discovery.
 
 ## The settings: short panel and settings window
 
@@ -202,6 +243,7 @@ HA-C works the same without other plugins.
 
 - **The key says "Set up …":** pick a device in its settings, or set up a connection first.
 - **"Token refused":** create a new long-lived access token in Home Assistant and paste it in Connections.
+- **An Event key shows an exclamation mark, or messages don't arrive:** the token's user has to be an administrator in Home Assistant (Settings → People → your user).
 - **An entity isn't in the device list:** check that it isn't hidden or disabled in Home Assistant, and that it fits the action (a sensor won't show for the Switch key). Search by its entity ID to be sure.
 - **"Access denied" (MQTT):** check user name and password; Mosquitto refuses anonymous logins by default.
 - **The key stays on a question mark:** no known value has arrived yet. With MQTT, check the field and the on/off values; "Now: …" under the topic shows what arrived.
@@ -210,7 +252,7 @@ HA-C works the same without other plugins.
 
 ## Planned
 
-- **The deck as a device in Home Assistant:** key presses as events for automations, messages shown on the deck, a night mode, the Panorama as a light in HA.
+- **More of the deck in Home Assistant:** a night mode, the Panorama as a light.
 - **Cover colour:** keys that take the colour of what is playing in Music Assistant as their "on" colour.
 
 ## Development

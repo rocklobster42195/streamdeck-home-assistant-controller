@@ -4,7 +4,7 @@
 // settings panel is open, HAC listens to every topic ("#"), so the search sees the whole broker.
 import streamDeck from "@elgato/streamdeck";
 import { deckPeers } from "../bus/hac-bus";
-import { registerDiagnostics, piBridge, type PiPushMessage } from "@rocklobster42195/streamdeck-kit/bridge";
+import { copyToClipboard, registerDiagnostics, piBridge, type PiPushMessage } from "@rocklobster42195/streamdeck-kit/bridge";
 import { mdiOptions } from "@rocklobster42195/streamdeck-kit/mdi";
 import { playerOptions } from "@rocklobster42195/streamdeck-kit";
 import { hacPlayers } from "../bus/hac-players";
@@ -45,6 +45,10 @@ export function initPiBridge(): void {
         if (!SECRETS.includes(msg.name as SecretName)) return;
         await setSecret(msg.name as SecretName, String(msg.value ?? ""));
         piBridge.schedulePush();
+    });
+    // The example for Home Assistant (<hac-usage>)
+    piBridge.handle("copy", async (msg) => {
+        await piBridge.reply(json({ event: "copied", ok: await copyToClipboard(String(msg.text ?? "")) }));
     });
     piBridge.handle("ha-attributes", async (msg) => {
         const e = ha.entities[String(msg.entityId ?? "")];

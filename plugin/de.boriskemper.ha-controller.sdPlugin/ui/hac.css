@@ -102,3 +102,8 @@ hac-states-summary { display: flex; flex-direction: column; gap: 6px; }
 @media (min-width: 700px) {
     .pi-window .hac-connections { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
 }
+
+/* How to use a key in Home Assistant (Event, Message) */
+.hac-usage { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 10px 12px; }
+.hac-code { align-self: stretch; margin: 0; padding: 10px; background: var(--pi-control); border: 1px solid var(--pi-control-border); border-radius: var(--pi-radius); font-family: Consolas, "SF Mono", monospace; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
+hac-test-message { display: block; padding: 8px 12px 10px; }

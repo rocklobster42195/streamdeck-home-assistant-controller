@@ -5,7 +5,8 @@
 import streamDeck from "@elgato/streamdeck";
 import type { JsonObject } from "@elgato/utils";
 import { ha } from "./ha/connection";
-import { configureHaDevice, haDeviceWill } from "./ha-device/device";
+import { configureHaDevice, deckEntities, haDeviceWill } from "./ha-device/device";
+import type { StoredDecks } from "./ha-device/decks";
 import { newClientId } from "./mqtt/broker";
 import { protectSecret, unprotectSecret, unprotectSecrets } from "./secret";
 import { broker } from "./mqtt/connection";
@@ -33,6 +34,8 @@ export type GlobalSettings = {
     haDevice?: boolean;
     /** Coverlicht keys that are on, so they go on after a restart (id → settings, last seen). */
     coverLights?: Record<string, { settings: JsonObject; seen: number }>;
+    /** The Event and Message keys seen, by deck: they stay in HA while their page isn't shown. */
+    haDecks?: StoredDecks;
 } & JsonObject;
 
 /**
@@ -60,6 +63,10 @@ export async function startConnections(): Promise<void> {
     }
     apply(settings);
     loaded = true;
+    // Keys that appeared before the settings were read are saved now
+    const saveDecks = (haDecks: StoredDecks) => saveGlobalSettings({ haDecks });
+    deckEntities.onChange = saveDecks;
+    if (JSON.stringify(deckEntities.stored) !== JSON.stringify(current.haDecks ?? {})) saveDecks(structuredClone(deckEntities.stored));
     void protectStoredSecrets();
 }
 
@@ -88,17 +95,18 @@ export function reconnectHa(): void {
 
 function apply(settings: GlobalSettings): void {
     // The PI may save global settings without the client id it doesn't know about, or with an old
-    // copy of the Coverlicht keys (only the plugin writes those): keep ours
+    // copy of the Coverlicht keys and decks (only the plugin writes those): keep ours
     // The secrets are the plugin's too (the PI sends them as a message, never as a setting)
     const secrets = Object.fromEntries(SECRETS.flatMap((n) => [n, formOf(n)]).map((k) => [k, current[k] ?? settings[k]]));
     current = {
         ...settings,
         clientId: settings.clientId || current.clientId,
         coverLights: current.coverLights ?? settings.coverLights,
+        haDecks: current.haDecks ?? settings.haDecks,
         ...secrets,
     };
     connect();
-    if (current.clientId) configureHaDevice(!!current.haDevice, current.clientId);
+    if (current.clientId) configureHaDevice(!!current.haDevice, current.clientId, current.haDecks);
 }
 
 /** Counts connect() calls, so a slow decryption for old settings is dropped. */

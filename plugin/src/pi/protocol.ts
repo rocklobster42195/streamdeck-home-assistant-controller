@@ -117,6 +117,7 @@ export type PiPush =
     | { event: "topic-info-result"; requestId: number; info: TopicInfo }
     | { event: "topic-tree-result"; requestId: number; prefix: string; nodes: TreeNode[] }
     | { event: "listen-result"; requestId: number; heard: Heard[] }
+    | { event: "copied"; ok: boolean }
     | { event: "test-result"; requestId: number; result: TestResult }
     | { event: "devices-result"; requestId: number; items: DeviceItem[]; total: number; matching: number; current?: DeviceItem; sources: { ha: boolean; mqtt: boolean } }
     | { event: "device-apply-result"; requestId: number; settings?: Record<string, unknown> };

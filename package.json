@@ -25,6 +25,7 @@
         "sim:long": "node tools/sd-sim/long-press.mjs sim-out",
         "sim:bar": "node tools/sd-sim/bar.mjs",
         "sim:asks": "node tools/sd-sim/asks.mjs sim-out",
+        "sim:events": "node tools/sd-sim/events.mjs sim-out",
         "sim:covers": "node tools/sd-sim/covers.mjs sim-out",
         "showcase": "DECKBUS_NAMESPACE=showcase node tools/sd-sim/showcase.mjs"
     },

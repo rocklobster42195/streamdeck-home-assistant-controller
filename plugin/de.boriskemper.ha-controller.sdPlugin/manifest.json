@@ -125,6 +125,45 @@
                     "Image": "imgs/actions/cover-light/key"
                 }
             ]
+        },
+        {
+            "Name": "Event",
+            "UUID": "de.boriskemper.ha-controller.event",
+            "Icon": "imgs/actions/event/icon",
+            "Tooltip": "Tells Home Assistant when the key or dial is used: press, double press, long press, turned. For your automations.",
+            "PropertyInspectorPath": "ui/event.html",
+            "Controllers": [
+                "Keypad",
+                "Encoder"
+            ],
+            "Encoder": {
+                "layout": "layouts/canvas.json",
+                "TriggerDescription": {
+                    "Rotate": "Report turning",
+                    "Push": "Report a press",
+                    "Touch": "Report a press"
+                }
+            },
+            "States": [
+                {
+                    "Image": "imgs/actions/event/key"
+                }
+            ]
+        },
+        {
+            "Name": "Message",
+            "UUID": "de.boriskemper.ha-controller.message",
+            "Icon": "imgs/actions/message/icon",
+            "Tooltip": "Shows messages from Home Assistant, e.g. that the washing machine is done, until you press the key.",
+            "PropertyInspectorPath": "ui/message.html",
+            "Controllers": [
+                "Keypad"
+            ],
+            "States": [
+                {
+                    "Image": "imgs/actions/message/key"
+                }
+            ]
         }
     ]
 }

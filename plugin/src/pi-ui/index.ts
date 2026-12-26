@@ -16,6 +16,7 @@ import { initStatesCurrent } from "./states-current";
 import { initStateLabels } from "./state-labels";
 import { HacTest } from "./test-button";
 import { HacTopic } from "./topic-field";
+import { HacTestMessage, HacUsage } from "./usage";
 
 initStatesCurrent();
 
@@ -35,6 +36,8 @@ sd.onReady(() => {
     customElements.define("hac-ha-entity", HacHaEntity);
     customElements.define("hac-secret", HacSecret);
     customElements.define("hac-sources", HacSources);
+    customElements.define("hac-usage", HacUsage);
+    customElements.define("hac-test-message", HacTestMessage);
     customElements.define("hac-states-summary", HacStatesSummary);
     initChoiceOptions(CHOICE_ICONS);
     initConditionalVisibility();

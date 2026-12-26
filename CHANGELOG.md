@@ -4,6 +4,11 @@ All notable changes to the Home Assistant Controller are documented here.
 
 ## [Unreleased]
 
+### Added
+- **New action "Event" (key and dial):** tells Home Assistant how it was used, for your automations: press, double press, long press, and for a dial turned left or right. It arrives as the event `ha_c_key_pressed`, without a broker. With an MQTT broker and "Show Stream Deck in Home Assistant", each key is also an `event` entity on its Stream Deck's own device.
+- **New action "Message" (key):** shows messages from your automations, e.g. "The washing machine is done". A new one flashes briefly and stays until you press the key, or for the time you set. Several are kept, with a count in the corner. Send them with the event `ha_c_message` (with icon, colour, title, duration), or with `notify.send_message` over MQTT.
+- Both show an example for Home Assistant to copy in their settings window. Events need a token that belongs to an administrator.
+
 ### Changed
 - **Value key and Slider dial ask before they open, as the Switch key does.** A Value key whose press switches a lock, garage door or gate shows "Press again" before it unlocks or opens. On the Slider, a push on a closed garage door or gate asks too, and turning one up shows the position and waits for a push. Locking and closing act at once.
 

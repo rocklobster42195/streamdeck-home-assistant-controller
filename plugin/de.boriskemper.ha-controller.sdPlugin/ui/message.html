@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Message</title>
+  <link rel="stylesheet" href="pi-theme.css" />
+  <link rel="stylesheet" href="hac.css" />
+  <script src="locales.generated.js"></script>
+  <script src="pi.js"></script>
+</head>
+
+<body hidden data-title="Message">
+  <div class="pi-hint hac-help" data-i18n="pi.message_help"></div>
+
+  <pi-section title="pi.content">
+    <pi-field setting="label" label="pi.label" hint="pi.message_name_hint"></pi-field>
+    <div>
+      <pi-range setting="minutes" min="0" max="60" step="1" default="0" unit=" min" label="pi.message_stay"></pi-range>
+      <div class="pi-hint hac-sub-hint" data-i18n="pi.message_stay_hint"></div>
+    </div>
+    <hac-test-message></hac-test-message>
+  </pi-section>
+
+  <pi-section title="pi.appearance">
+    <pi-color setting="color" default="#F7A600" label="pi.color"></pi-color>
+    <pi-icon-picker class="pi-win" setting="icon" default-icon="mdiMessageBadgeOutline"></pi-icon-picker>
+    <div class="pi-hint pi-win hac-sub-hint" data-i18n="pi.message_look_hint"></div>
+  </pi-section>
+
+  <pi-section class="pi-win" title="pi.usage">
+    <hac-usage kind="message"></hac-usage>
+  </pi-section>
+
+  <pi-more></pi-more>
+  <hac-sources class="pi-pi-only"></hac-sources>
+
+  <hac-fold id="connections" class="pi-win" title="pi.connections" connections>
+    <div class="hac-connections">
+      <hac-ha-card></hac-ha-card>
+      <hac-connection-card></hac-connection-card>
+      <hac-device-card></hac-device-card>
+    </div>
+  </hac-fold>
+
+  <div class="pi-footer"><span data-plugin-version>HA-C</span></div>
+</body>
+
+</html>

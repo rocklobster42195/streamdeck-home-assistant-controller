@@ -17,6 +17,8 @@ const actions = {
     "multi-state": mdi.mdiFormatListNumbered,
     slider: mdi.mdiKnob,
     "cover-light": mdi.mdiLightbulbAuto,
+    event: mdi.mdiBroadcast,
+    message: mdi.mdiMessageBadgeOutline,
 };
 
 const listIcon = (d) => `<svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24"><path fill="#ffffff" d="${d}"/></svg>`;

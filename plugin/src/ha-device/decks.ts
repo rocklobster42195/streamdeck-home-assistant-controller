@@ -1,0 +1,248 @@
+// The Stream Decks as devices in Home Assistant, over MQTT Discovery (HA-device grill 2026-10-01),
+// each linked to the bridge device "HA-C auf <PC>": an `event` entity per Event key or dial, and a
+// `notify` entity once the deck has a Message key. A key is known by its name: the same name on two
+// pages is one entity, a new name a new one. Which keys exist is remembered in the global settings,
+// because Stream Deck only tells of those on the current page; one not seen for a long time is
+// dropped, as are configs on the broker that belong to no known key. Knows nothing of Stream Deck.
+import { createHash } from "node:crypto";
+import type { Broker } from "../mqtt/broker";
+import { bridgeTopics, type BridgeInfo } from "./discovery";
+import { slug } from "./slug";
+
+export type Deck = { id: string; name: string; model: string };
+
+type StoredEvent = { name: string; dial: boolean; seen: number };
+/** By deckKey(). */
+export type StoredDecks = Record<string, { name: string; model: string; events: Record<string, StoredEvent>; notifySeen?: number }>;
+
+const OWNER = "ha-decks";
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** A key not shown for this long counts as deleted (it comes back when it is shown). */
+export const FORGET_MS = 90 * DAY_MS;
+
+export const KEY_EVENT_TYPES = ["press", "double_press", "long_press"];
+export const DIAL_EVENT_TYPES = [...KEY_EVENT_TYPES, "rotate_left", "rotate_right"];
+
+/** Stream Deck's device id is long and may contain anything: short and safe for topics. */
+export function deckKey(id: string): string {
+    return createHash("sha256").update(id).digest("hex").slice(0, 8);
+}
+
+export function deckTopics(nodeId: string, deck: string) {
+    return {
+        eventConfig: (s: string) => `homeassistant/event/${nodeId}/${deck}_${s}/config`,
+        event: (s: string) => `ha-c/${nodeId}/${deck}/event/${s}`,
+        notifyConfig: `homeassistant/notify/${nodeId}/${deck}/config`,
+        message: `ha-c/${nodeId}/${deck}/message`,
+    };
+}
+
+export type DeckEntitiesOptions = {
+    broker: Pick<Broker, "state" | "publish" | "subscribe" | "onState" | "onMessage">;
+    /** Undefined until the client id is known. */
+    info: () => BridgeInfo | undefined;
+    now?: () => number;
+};
+
+export class DeckEntities {
+    private enabled = false;
+    private decks: StoredDecks = {};
+    /** The remembered keys were read: before that, a config on the broker may belong to one of them. */
+    private restored = false;
+    private subscribed = "";
+    /** Called when the remembered keys change (stored in the global settings). */
+    onChange: ((decks: StoredDecks) => void) | undefined;
+    /** A message for a deck came in through its notify entity. */
+    onNotify: ((deck: string, payload: string) => void) | undefined;
+
+    constructor(private readonly o: DeckEntitiesOptions) {
+        o.broker.onState(() => this.sync());
+        o.broker.onMessage((topic, msg) => this.message(topic, msg.payload, msg.retained));
+    }
+
+    /** Whether key presses reach HA this way right now. */
+    get active(): boolean {
+        return this.enabled && this.o.broker.state === "online";
+    }
+
+    get stored(): StoredDecks {
+        return this.decks;
+    }
+
+    /** The remembered keys, once at the start; what appeared before that stays. */
+    restore(stored: StoredDecks | undefined): void {
+        if (this.restored) return;
+        this.restored = true;
+        const oldest = this.now() - FORGET_MS;
+        for (const [key, d] of Object.entries(stored ?? {})) {
+            const events = Object.fromEntries(Object.entries(d.events ?? {}).filter(([, e]) => e.seen > oldest));
+            const notifySeen = d.notifySeen !== undefined && d.notifySeen > oldest ? d.notifySeen : undefined;
+            const shown = this.decks[key];
+            if (!shown && !Object.keys(events).length && notifySeen === undefined) continue;
+            this.decks[key] = { name: shown?.name ?? d.name, model: shown?.model ?? d.model, events: { ...events, ...shown?.events }, notifySeen: shown?.notifySeen ?? notifySeen };
+        }
+        this.sync();
+    }
+
+    setEnabled(on: boolean): void {
+        if (on === this.enabled) return;
+        this.enabled = on;
+        this.sync();
+        if (!on) this.each((topic) => this.o.broker.publish(topic, "", { retain: true, qos: 1 }));
+    }
+
+    /** An Event key or dial is on the deck. */
+    showEvent(deck: Deck, name: string, dial: boolean): void {
+        const s = slug(name);
+        if (!s) return;
+        const d = this.entry(deck);
+        const old = d.events[s];
+        // A dial and a key of one name share the entity: it can then do what the dial can
+        const next = { name: name.trim(), dial: dial || !!old?.dial, seen: this.day() };
+        d.events[s] = next;
+        if (same(old, next)) return;
+        this.changed();
+        if (old?.name !== next.name || old?.dial !== next.dial) this.publishEvent(deckKey(deck.id), s);
+    }
+
+    /** The key got another name: the entity of the old one goes. */
+    forgetEvent(deck: Deck, name: string): void {
+        const key = deckKey(deck.id);
+        const s = slug(name);
+        if (!this.decks[key]?.events[s]) return;
+        delete this.decks[key].events[s];
+        this.changed();
+        const info = this.o.info();
+        if (info && this.active) this.o.broker.publish(deckTopics(info.nodeId, key).eventConfig(s), "", { retain: true, qos: 1 });
+    }
+
+    /** A Message key is on the deck. */
+    showMessages(deck: Deck): void {
+        const d = this.entry(deck);
+        const isNew = d.notifySeen === undefined;
+        if (d.notifySeen === this.day()) return;
+        d.notifySeen = this.day();
+        this.changed();
+        if (isNew) this.publishNotify(deckKey(deck.id));
+    }
+
+    /** Report a key's use; false when HA can't be reached this way. */
+    report(deck: Deck, name: string, type: string, attributes: Record<string, unknown> = {}): boolean {
+        const info = this.o.info();
+        if (!info || !this.active) return false;
+        // Not retained: an event is over once it happened
+        return this.o.broker.publish(deckTopics(info.nodeId, deckKey(deck.id)).event(slug(name)), JSON.stringify({ event_type: type, ...attributes }), { qos: 1 });
+    }
+
+    private now(): number {
+        return (this.o.now ?? Date.now)();
+    }
+
+    /** To the day, so showing a page doesn't write the settings each time. */
+    private day(): number {
+        return Math.floor(this.now() / DAY_MS) * DAY_MS;
+    }
+
+    private entry(deck: Deck): StoredDecks[string] {
+        const key = deckKey(deck.id);
+        const d = (this.decks[key] ??= { name: deck.name, model: deck.model, events: {} });
+        d.name = deck.name;
+        d.model = deck.model;
+        return d;
+    }
+
+    private changed(): void {
+        // A copy: the store must not see later changes as its own
+        this.onChange?.(structuredClone(this.decks));
+    }
+
+    private sync(): void {
+        const info = this.o.info();
+        if (!info || !this.restored) return;
+        // Our configs on the broker: those of no known key (or all, while off) are removed
+        if (this.o.broker.state === "online" && this.subscribed !== info.nodeId) {
+            for (const topic of [`homeassistant/event/${info.nodeId}/+/config`, `homeassistant/notify/${info.nodeId}/+/config`, `ha-c/${info.nodeId}/+/message`]) this.o.broker.subscribe(topic, OWNER);
+            this.subscribed = info.nodeId;
+        }
+        if (!this.active) return;
+        for (const [key, d] of Object.entries(this.decks)) {
+            for (const s of Object.keys(d.events)) this.publishEvent(key, s);
+            this.publishNotify(key);
+        }
+    }
+
+    /** The config topics of every known key. */
+    private each(fn: (topic: string) => void): void {
+        const info = this.o.info();
+        if (!info) return;
+        for (const [key, d] of Object.entries(this.decks)) {
+            const t = deckTopics(info.nodeId, key);
+            for (const s of Object.keys(d.events)) fn(t.eventConfig(s));
+            if (d.notifySeen !== undefined) fn(t.notifyConfig);
+        }
+    }
+
+    private message(topic: string, payload: string, retained: boolean): void {
+        const info = this.o.info();
+        if (!info) return;
+        const m = new RegExp(`^ha-c/${info.nodeId}/([0-9a-f]+)/message$`).exec(topic);
+        if (m) {
+            // A retained one is old news, it would come back after every restart
+            if (this.enabled && !retained) this.onNotify?.(m[1], payload);
+            return;
+        }
+        if (!payload || !this.restored || !new RegExp(`^homeassistant/(event|notify)/${info.nodeId}/`).test(topic)) return;
+        let known = false;
+        this.each((t) => (known ||= t === topic));
+        if (!this.enabled || !known) this.o.broker.publish(topic, "", { retain: true, qos: 1 });
+    }
+
+    private device(info: BridgeInfo, key: string) {
+        const d = this.decks[key];
+        return { identifiers: [`${info.nodeId}_${key}`], name: `${d.name} (${info.host})`, manufacturer: "Elgato", model: d.model, via_device: info.nodeId };
+    }
+
+    private publishEvent(key: string, s: string): void {
+        const info = this.o.info();
+        const e = this.decks[key]?.events[s];
+        if (!info || !e || !this.active) return;
+        const t = deckTopics(info.nodeId, key);
+        const config = {
+            name: e.name,
+            unique_id: `${info.nodeId}_${key}_${s}`,
+            default_entity_id: `event.stream_deck_${s}`,
+            object_id: `stream_deck_${s}`,
+            device_class: "button",
+            icon: e.dial ? "mdi:knob" : "mdi:gesture-tap-button",
+            event_types: e.dial ? DIAL_EVENT_TYPES : KEY_EVENT_TYPES,
+            state_topic: t.event(s),
+            availability_topic: bridgeTopics(info.nodeId).status,
+            device: this.device(info, key),
+        };
+        this.o.broker.publish(t.eventConfig(s), JSON.stringify(config), { retain: true, qos: 1 });
+    }
+
+    private publishNotify(key: string): void {
+        const info = this.o.info();
+        const d = this.decks[key];
+        if (!info || d?.notifySeen === undefined || !this.active) return;
+        const t = deckTopics(info.nodeId, key);
+        const deckSlug = slug(d.name).replace(/^stream_deck_?/, "");
+        const id = ["stream_deck", deckSlug].filter(Boolean).join("_");
+        const config = {
+            name: info.language.toLowerCase().startsWith("de") ? "Meldung" : "Message",
+            unique_id: `${info.nodeId}_${key}_message`,
+            default_entity_id: `notify.${id}`,
+            object_id: id,
+            icon: "mdi:message-badge-outline",
+            command_topic: t.message,
+            availability_topic: bridgeTopics(info.nodeId).status,
+            device: this.device(info, key),
+        };
+        this.o.broker.publish(t.notifyConfig, JSON.stringify(config), { retain: true, qos: 1 });
+    }
+}
+
+function same(a: StoredEvent | undefined, b: StoredEvent): boolean {
+    return !!a && a.name === b.name && a.dial === b.dial && a.seen === b.seen;
+}

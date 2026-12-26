@@ -13,10 +13,12 @@ import { haName, haTriggerService } from "../ha/entities";
 import { haIconPath } from "../ha/icons";
 import { numberSetting, shownValue, zonesOf } from "../mqtt/value-state";
 import { ACCENT } from "../render/svg";
+import { renderArmedKey } from "../render/armed-key";
 import { renderKeyHint } from "../render/switch-key";
 import { renderValueKey } from "../render/value-key";
 import { pressListenTopic, pressState, runPress, type PressSettings } from "./press-action";
 import { optionalLine } from "../ha/lines";
+import { Armed } from "./armed";
 import { HaToggle } from "./ha-toggle";
 import { Toggle } from "./toggle";
 import { TopicKey, type KeyInstance, type TopicKeySettings } from "./topic-key";
@@ -56,6 +58,9 @@ export class ValueKey extends TopicKey<ValueKeySettings> {
     private readonly toggle = new Toggle((id) => this.redraw(id));
     private readonly haToggle = new HaToggle((id) => this.redraw(id));
 
+    /** A press that would unlock or open something waits for a second one. */
+    private readonly armed = new Armed((id) => this.redraw(id));
+
     protected override readonly haCapable = true;
 
     constructor() {
@@ -70,8 +75,8 @@ export class ValueKey extends TopicKey<ValueKeySettings> {
         return [s.secondEntityId, s.pressAction === "toggle" ? s.pressEntityId : undefined];
     }
 
-    protected override press(inst: KeyInstance<ValueKeySettings>): void {
-        if (this.source(inst) === "ha") return this.pressHa(inst);
+    protected override press(inst: KeyInstance<ValueKeySettings>, inMulti: boolean): void {
+        if (this.source(inst) === "ha") return this.pressHa(inst, inMulti);
         const result = runPress(inst.settings, this.toggle, inst.id, "value");
         if (result === "failed") this.feedback(inst, "alert");
         else if (result === "ok") this.feedback(inst, "ok", inst.settings.pressColor || ACCENT);
@@ -81,6 +86,7 @@ export class ValueKey extends TopicKey<ValueKeySettings> {
     protected override disappeared(inst: KeyInstance<ValueKeySettings>): void {
         this.toggle.forget(inst.id);
         this.haToggle.forget(inst.id);
+        this.armed.forget(inst.id);
     }
 
     private redraw(id: string): void {
@@ -89,12 +95,14 @@ export class ValueKey extends TopicKey<ValueKeySettings> {
     }
 
     /** HA press: switch another entity on and off, or run a scene, script, button or automation. */
-    private pressHa(inst: KeyInstance<ValueKeySettings>): void {
+    private pressHa(inst: KeyInstance<ValueKeySettings>, inMulti: boolean): void {
         const s = inst.settings;
         const target = s.pressEntityId?.trim();
         if (!s.pressAction || s.pressAction === "none") return;
         if (!target) return this.feedback(inst, "alert");
         if (s.pressAction === "toggle") {
+            if (!inMulti && this.haToggle.opens(inst.id, target) && !this.armed.confirm(inst.id)) return this.render(inst);
+            this.armed.forget(inst.id);
             if (!this.haToggle.press(inst.id, target)) this.feedback(inst, "alert");
             this.render(inst);
             return;
@@ -129,6 +137,7 @@ export class ValueKey extends TopicKey<ValueKeySettings> {
         if (hint) return hint;
         const fromHa = this.source(inst) === "ha";
         if (!fromHa && !s.stateTopic?.trim()) return renderKeyHint(t("key.choose_topic"), mdiThermometer);
+        if (this.armed.has(inst.id)) return renderArmedKey(haIconPath(ha.entities[s.pressEntityId?.trim() ?? ""]) ?? mdiThermometer, s.pressColor || ACCENT, t("key.press_again"));
         const e = fromHa ? this.entity(inst) : undefined;
         const haV = ha.read(e, s.attribute);
         const v = fromHa ? shownValue(haV.payload, undefined, s.decimals) : shownValue(this.payload(s.stateTopic), s.field, s.decimals);

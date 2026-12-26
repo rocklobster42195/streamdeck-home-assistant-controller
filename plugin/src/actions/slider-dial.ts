@@ -28,7 +28,7 @@ import { DialMode } from "../ha/dial-mode";
 import { activeEffect, effectCall, effectList, isSnapshot, levelCall, levelSpec, lightColor, lightHs, lightInfo, lightLevels, lightSnapshot, snapshotCall, type HaCall, type LightLevel } from "../ha/light";
 import { haEffectColor, haEffectNumber, noEffectColor } from "../ha/effect-inputs";
 import { panorama, panoramaRows } from "../bus/hac-bus";
-import { haName } from "../ha/entities";
+import { haName, haSwitchState, opensUp } from "../ha/entities";
 import { haIconPath } from "../ha/icons";
 import { broker } from "../mqtt/connection";
 import { fillTemplate } from "../mqtt/payload";
@@ -36,8 +36,9 @@ import { isUnavailable } from "../mqtt/schemes";
 import { formatNumber, stepValue, toPercent, type SliderRange } from "../mqtt/slider-state";
 import { numberSetting, shownValue, zonesOf } from "../mqtt/value-state";
 import { BAR_LAYOUT, renderSliderBar, type SliderBarFeedback } from "../render/slider-bar";
-import { renderSliderDial, renderSliderMessage, type SliderView } from "../render/slider-dial";
+import { renderSliderAsk, renderSliderDial, renderSliderMessage, type SliderView } from "../render/slider-dial";
 import { pressListenTopic, pressState, runPress, type PressSettings } from "./press-action";
+import { Armed } from "./armed";
 import { HaToggle } from "./ha-toggle";
 import { Toggle } from "./toggle";
 import { keyLabel, sourceOf, type SourceSettings } from "../source";
@@ -107,6 +108,10 @@ type Instance = {
     /** Until when the user counts as turning (the setpoint is shown large). */
     adjustingUntil: number;
     timers: ReturnType<typeof setTimeout>[];
+    /** The position turned to on a closed gate: sent only once a push confirms it. */
+    pending?: number;
+    /** Until when a confirmed gate may be turned on without asking again (HA doesn't say "opening" at once). */
+    confirmedUntil: number;
     lastImage?: string;
     /** The strip layout set last; undefined: the manifest's, our canvas. */
     layout?: string;
@@ -148,6 +153,12 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
     private readonly levelValues = new OptimisticStore<{ value: number | undefined }>();
     private readonly toggle = new Toggle((id) => this.redraw(id));
     private readonly haToggle = new HaToggle((id) => this.redraw(id));
+    /** A push or a turn that would open a garage door or gate waits for a push. */
+    private readonly armed = new Armed((id) => {
+        const inst = this.instances.get(id);
+        if (inst) inst.pending = undefined;
+        this.redraw(id);
+    });
 
     constructor() {
         super();
@@ -239,6 +250,7 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
             topics: new Set(),
             sender: new LatestSender((v) => this.send(id, v), 150),
             adjustingUntil: 0,
+            confirmedUntil: 0,
             timers: [],
             device: ev.action.device.id,
             column: (ev.payload as { coordinates?: { column: number } }).coordinates?.column ?? 0,
@@ -273,6 +285,7 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
         for (const level of Object.keys(LEVEL_NAMES)) this.levelValues.clear(levelKey(inst.id, level as LightLevel));
         this.toggle.forget(inst.id);
         this.haToggle.forget(inst.id);
+        this.armed.forget(inst.id);
         this.optimistic.clear(inst.id);
         panoramaRows.remove(inst.id);
         broker.release(inst.id);
@@ -297,7 +310,29 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
         if (this.dial(inst)?.fixed) return this.alert(inst);
         // A light's brightness speeds up when turned fast
         const ticks = this.isLight(inst) ? inst.brightnessPace.apply(ev.payload.ticks) : ev.payload.ticks;
-        const value = stepValue(this.setpoint(inst), ticks, this.range(inst.settings, this.dial(inst)));
+        const value = stepValue(inst.pending ?? this.setpoint(inst), ticks, this.range(inst.settings, this.dial(inst)));
+        if (this.asksToOpen(inst)) return this.askToOpen(inst, value);
+        this.moveTo(inst, value);
+    }
+
+    /** Whether turning up would open a garage door or gate that is closed. */
+    private asksToOpen(inst: Instance): boolean {
+        const id = inst.settings.entityId;
+        if (!id || !this.fromHa(inst) || Date.now() < inst.confirmedUntil) return false;
+        const e = ha.entities[id];
+        return opensUp(id, e, true) && haSwitchState(e) !== "on";
+    }
+
+    /** Show the position turned to and wait for the push; back at closed there is nothing to ask. */
+    private askToOpen(inst: Instance, value: number): void {
+        inst.pending = value > 0 ? value : undefined;
+        if (inst.pending === undefined) this.armed.forget(inst.id);
+        else this.armed.arm(inst.id);
+        this.render(inst);
+    }
+
+    /** Show the value at once and send it. */
+    private moveTo(inst: Instance, value: number): void {
         this.optimistic.set(inst.id, { value }, CONFIRM_MS);
         inst.sender.push(value);
         inst.adjustingUntil = Date.now() + ADJUST_MS;
@@ -443,6 +478,13 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
                 return;
             }
             if (!d?.toggles) return;
+            const pending = inst.pending;
+            const opens = pending !== undefined || this.haToggle.opens(id, inst.settings.entityId!);
+            if (ha.state === "online" && opens && !this.armed.confirm(id)) return this.render(inst);
+            this.armed.forget(id);
+            inst.pending = undefined;
+            if (opens) inst.confirmedUntil = Date.now() + CONFIRM_MS;
+            if (ha.state === "online" && pending !== undefined) return this.moveTo(inst, pending);
             if (ha.state !== "online" || !this.haToggle.press(id, inst.settings.entityId!)) this.alert(inst);
             this.render(inst);
             return;
@@ -571,6 +613,7 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
         if (inst.mode.open) return this.levelImage(inst, e);
         const d = haDial(e);
         const r = this.range(s, d);
+        if (this.armed.has(inst.id)) return renderSliderAsk(mdiPath(s.icon) ?? haIconPath(e) ?? mdiKnob, s.color || "#F7A600", inst.pending === undefined ? undefined : `${formatNumber(inst.pending, r.step)} %`, t(inst.pending === undefined ? "key.press_again" : "dial.push_to_open"));
         const setpoint = this.setpoint(inst);
         const percent = d?.unit === "%" && r.min === 0 && r.max === 100;
         const off = d?.off === true || (d?.toggles === true && this.haToggle.state(inst.id, s.entityId) === "off");

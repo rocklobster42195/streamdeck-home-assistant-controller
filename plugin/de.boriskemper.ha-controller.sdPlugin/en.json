@@ -21,7 +21,8 @@
 			"hue": "Hue",
 			"saturation": "Saturation",
 			"effect": "Effect",
-			"back": "Back"
+			"back": "Back",
+			"push_to_open": "Push to open"
 		},
 		"pi": {
 			"content": "Content",
@@ -236,7 +237,7 @@
 			"value_line_ha_hint": "Shown under the icon, e.g. the light's brightness or the plug's power (another entity).",
 			"connections": "Connections",
 			"step_from_ha": "From Home Assistant",
-			"slider_ha_hint": "Range, step and unit come from Home Assistant: lights, fans and covers in % (push switches them on and off, a moving cover stops), a thermostat with its setpoint and the room temperature on the arc (push changes its mode, e.g. auto → heat → off), numbers with their own range. A step of your own, e.g. 1, replaces HA's.",
+			"slider_ha_hint": "Range, step and unit come from Home Assistant: lights, fans and covers in % (push switches them on and off, a moving cover stops), a thermostat with its setpoint and the room temperature on the arc (push changes its mode, e.g. auto → heat → off), numbers with their own range. A step of your own, e.g. 1, replaces HA's. A closed garage door or gate opens only once you confirm it with a push.",
 			"effect_light_color": "Lamp colour in the effect",
 			"effect_light_color_hint": "The lamp's colour colours the whole row's effect, also the other dials'. Off leaves the effect to the colours chosen in the Panorama. A colour entity below always wins.",
 			"ring_fixed": "Fixed ring colour",
@@ -249,7 +250,7 @@
 			"look_pie": "Pie",
 			"press_entity": "Entity",
 			"press_entity_placeholder": "e.g. light.living_room or scene.cinema",
-			"press_entity_hint": "Switch: a light, plug, lock … (the frame shows whether it is on). Trigger: a scene, script, button or automation.",
+			"press_entity_hint": "Switch: a light, plug, lock … (the frame shows whether it is on). Trigger: a scene, script, button or automation. Before a lock or gate opens, the key asks.",
 			"states_count": "{n} states",
 			"states_none": "No states yet",
 			"states_edit": "Edit: names, icons, colours, order …",

@@ -8,7 +8,7 @@ import streamDeck, { type DidReceiveSettingsEvent, type KeyAction, type KeyDownE
 import type { JsonObject } from "@elgato/utils";
 import type { HassEntity } from "home-assistant-js-websocket";
 import { ha } from "../ha/connection";
-import { haTriggerService, isUnavailable as entityUnavailable, opensUp } from "../ha/entities";
+import { haTriggerService, isUnavailable as entityUnavailable } from "../ha/entities";
 import { haIconPath } from "../ha/icons";
 import { broker } from "../mqtt/connection";
 import { isUnavailable } from "../mqtt/schemes";
@@ -215,8 +215,7 @@ export abstract class TopicKey<S extends TopicKeySettings> extends SingletonActi
             void ha.call(call.domain, call.service, target).then(done);
             return;
         }
-        const next = this.longToggle.next(inst.id, target);
-        if (next !== "stop" && opensUp(target, ha.entities[target], next === "on") && !this.longArmed.confirm(inst.id)) return this.render(inst);
+        if (this.longToggle.opens(inst.id, target) && !this.longArmed.confirm(inst.id)) return this.render(inst);
         this.longArmed.forget(inst.id);
         if (!this.longToggle.press(inst.id, target, done)) done(false);
         this.render(inst);

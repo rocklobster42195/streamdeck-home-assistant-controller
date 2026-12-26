@@ -4,6 +4,9 @@ All notable changes to the Home Assistant Controller are documented here.
 
 ## [Unreleased]
 
+### Changed
+- **Value key and Slider dial ask before they open, as the Switch key does.** A Value key whose press switches a lock, garage door or gate shows "Press again" before it unlocks or opens. On the Slider, a push on a closed garage door or gate asks too, and turning one up shows the position and waits for a push. Locking and closing act at once.
+
 ## [0.1.2-alpha.2] — 2026-12-26
 
 ### Added

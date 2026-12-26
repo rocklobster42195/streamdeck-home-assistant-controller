@@ -75,7 +75,7 @@ Shows a value: a temperature, power, humidity, a door's state, the weather.
 - **Attributes:** besides the state, any attribute of an entity, e.g. a thermostat's `current_temperature` or the weather's `wind_speed`.
 - **Colours:** a base colour and as many ranges as you like ("from 25 °C: red").
 - **Numbers and states as HA writes them:** with a decimal comma in German, and states in Stream Deck's language ("Bewölkt" rather than "cloudy").
-- **On press (optional):** switch another entity (e.g. the light in the room whose temperature the key shows; the key then shows on and off like the Switch key), or run a scene, script, button or automation. With MQTT: switch something, or send a fixed payload.
+- **On press (optional):** switch another entity (e.g. the light in the room whose temperature the key shows; the key then shows on and off like the Switch key), or run a scene, script, button or automation. With MQTT: switch something, or send a fixed payload. Before a lock or gate opens, the key asks ("Press again").
 
 ### Trigger *(key)*
 
@@ -114,6 +114,7 @@ Sets a value by turning: a lamp's brightness, a thermostat's setpoint, a blind's
 - **Looks:** the **open ring** (the default, as Home Assistant draws its cards: the value with a handle, a thermostat with a dot at the room temperature), the **half circle**, the **ring**, the **pie** or the **bar** (Stream Deck's own layout, as Elgato's dials: name, icon, value and a bar; the touch strip's background shows through, a Panorama effect doesn't).
 - The display follows at once; the device gets the latest value at most every 150 ms, so fast turning doesn't flood it. Without a confirmation within 3 seconds, the dial goes back to what the device reports.
 - **With Home Assistant:** range, step and unit come from HA, there is nothing to set up. *How it works:* a light turns its brightness in percent (`light.turn_on` with `brightness_pct`; 0 % switches it off), a fan its speed (`fan.set_percentage`), a cover its position (`cover.set_cover_position`), a thermostat its setpoint (`climate.set_temperature`) within HA's limits, a push steps through its `hvac_modes` (`climate.set_hvac_mode`); `number` and `input_number` use `set_value`.
+- **Garage doors and gates** ask before they open: a push shows "Press again", and turning up shows the position and waits for a push. Closing acts at once.
 - **With MQTT:** enter the device's range as minimum and maximum. Devices count brightness differently (zigbee2mqtt 0–254, Homematic 0–255, others 0–100); with **Show in percent** the dial shows 0–100 % and sends in the device's range. With an actual-value topic it becomes a thermostat.
 - **Effects behind the dial:** see [Panorama effects](#panorama-effects-behind-the-dials).
 

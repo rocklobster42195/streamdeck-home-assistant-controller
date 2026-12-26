@@ -45,6 +45,17 @@ export function renderSliderMessage(icon: string, line: string, warn: boolean): 
     return stripImage([mdi(icon, 20, 30, 40, warn ? "#ff6b6b" : DIM), text(72, 56, line, { size: 16, color: SOFT, maxWidth: 122 })]);
 }
 
+/** Waiting for the push that opens a gate: filled with the dial's colour, as a key that asks. */
+export function renderSliderAsk(icon: string, color: string, value: string | undefined, line: string): string {
+    const ink = "#111111";
+    return stripImage([
+        `<rect width="200" height="100" fill="${color}"/>`,
+        mdi(icon, 16, 26, 48, ink),
+        value ? text(76, 48, value, { size: 26, color: ink, weight: "bold", maxWidth: 118 }) : "",
+        text(76, value ? 72 : 56, line, { size: 16, color: ink, weight: "bold", maxWidth: 118 }),
+    ]);
+}
+
 export function renderSliderDial(v: SliderView): string {
     const parts = v.look === "ring" ? ring(v) : v.look === "pie" ? pieLook(v) : v.look === "half" ? half(v) : open(v);
     if (v.offline) parts.push(dialOfflineBadge());

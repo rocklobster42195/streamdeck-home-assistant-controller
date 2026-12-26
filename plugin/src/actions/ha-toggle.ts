@@ -5,7 +5,7 @@ import streamDeck from "@elgato/streamdeck";
 import { OptimisticStore } from "@rocklobster42195/streamdeck-kit";
 import { ha } from "../ha/connection";
 import { CoverMotion, stoppable } from "../ha/covers";
-import { haMoving, haSwitchService, haSwitchState, movesSlowly } from "../ha/entities";
+import { haMoving, haSwitchService, haSwitchState, movesSlowly, opensUp } from "../ha/entities";
 import type { SwitchState } from "../mqtt/switch-state";
 
 const CONFIRM_MS = 3000;
@@ -41,6 +41,12 @@ export class HaToggle {
         if (stoppable(e) && (asked || covers.moving(entityId))) return "stop";
         if (e && !asked && covers.stoppedClosing(e)) return "on";
         return state === "on" ? "off" : "on";
+    }
+
+    /** Whether the next press unlocks a lock or opens a garage door or gate (ask first then). */
+    opens(id: string, entityId: string): boolean {
+        const next = this.next(id, entityId);
+        return next !== "stop" && opensUp(entityId, ha.entities[entityId], next === "on");
     }
 
     /** Switch to the other state, or stop a moving cover; false when the entity can't be switched. `done` tells whether HA took it. */

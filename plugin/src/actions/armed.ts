@@ -18,6 +18,13 @@ export class Armed {
             this.forget(id);
             return true;
         }
+        this.arm(id);
+        return false;
+    }
+
+    /** Wait for the confirming press, 3 s from now (again). */
+    arm(id: string): void {
+        this.forget(id);
         this.timers.set(
             id,
             setTimeout(() => {
@@ -25,7 +32,6 @@ export class Armed {
                 this.redraw(id);
             }, ARM_MS),
         );
-        return false;
     }
 
     forget(id: string): void {

@@ -4,6 +4,8 @@ All notable changes to the Home Assistant Controller are documented here.
 
 ## [Unreleased]
 
+## [0.1.2-alpha.2] — 2026-12-26
+
 ### Added
 - **Slider dial: a "Bar" look** on Stream Deck's own layout, as Elgato's dials: name, icon, value and a bar in the lamp's colour or your colour ranges. A thermostat shows both temperatures and its mode. The touch strip's own background shows through; a Panorama effect isn't shown on such a dial.
 - **Long press: a second action** on the Switch, Value, Trigger and Multi-state keys ("On press" in the settings window). It switches or runs another Home Assistant entity, or sends an MQTT message. Off by default: keys without it still act the moment they are pressed; with it, a short press acts when you let go.
@@ -16,7 +18,8 @@ All notable changes to the Home Assistant Controller are documented here.
 - **The settings have one order for every action, what you need most first:** Device, Content (the name and the lines the key shows), Appearance (look, icon, colours), On press. Advanced, Connections and the Slider's "Panorama from Home Assistant" are folded away at the end; Connections opens by itself when a connection doesn't work. Your settings stay as they are.
 - **First and second line are directly under each other, also in the short panel.** Unit and decimals sit side by side, and the second line's details show only once it is chosen. "Another entity …" in the list leads to the field for it, and "None" switches the line off in one step.
 - **The Home Assistant token and the MQTT password are stored encrypted on Windows**, as the proxy password already was (DPAPI, only readable by your account on this PC). What is saved is converted at the first start. On another PC or account, enter them again. Where encryption isn't possible they stay plain text, and the field says so.
-- Kit 0.1.0-alpha.44.
+- **Multi-state key: states move down as well as up** in the list.
+- Kit 0.1.0-alpha.45.
 
 ### Fixed
 - **MQTT: a key showed the old state after a page change** when the device was switched meanwhile and the broker keeps no state (zigbee2mqtt's default), and the next press then did nothing. Such a state is now dropped when the key comes back or the broker reconnects, and a zigbee2mqtt device is asked for its state.

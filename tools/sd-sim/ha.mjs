@@ -4,13 +4,12 @@
 // HA's unit. Does not touch a real Home Assistant, nor the deckbus of a running Stream Deck.
 //   node tools/sd-sim/ha.mjs [outDir]
 import { createServer } from "node:net";
-import { createRequire } from "node:module";
 import path from "node:path";
 import { Aedes } from "aedes";
+import { fakeHa } from "./fake-ha.mjs";
 import { startSim } from "./sim.mjs";
 
 process.env.DECKBUS_NAMESPACE ??= "sim-ha";
-const { WebSocketServer } = createRequire(import.meta.url)("ws");
 const out = path.resolve(process.argv[2] ?? "sim-out", "ha");
 const results = [];
 const check = (name, ok, detail = "") => {
@@ -29,28 +28,10 @@ const entities = {
     "cover.blind": { s: "closed", a: { friendly_name: "Rollladen", device_class: "shutter", supported_features: 15, current_position: 0 } },
     "climate.bath": { s: "heat", a: { friendly_name: "Bath", temperature: 70, current_temperature: 68, min_temp: 45, max_temp: 95, hvac_modes: ["heat", "off"] } },
 };
-const calls = [];
-const wss = new WebSocketServer({ port: 0, path: "/api/websocket" });
-await new Promise((r) => wss.on("listening", r));
-wss.on("connection", (ws) => {
-    const send = (m) => ws.send(JSON.stringify(m));
-    send({ type: "auth_required", ha_version: "2026.9.4" });
-    ws.on("message", (raw) => {
-        for (const msg of [JSON.parse(String(raw))].flat()) {
-            if (msg.type === "auth") {
-                send(msg.access_token === "good-token" ? { type: "auth_ok", ha_version: "2026.9.4" } : { type: "auth_invalid", message: "no" });
-                continue;
-            }
-            const result = msg.type === "get_config" ? { unit_system: { temperature: "°F" } } : msg.type.endsWith("/list") ? [] : msg.type.startsWith("frontend/") ? { resources: {} } : null;
-            if (msg.type === "call_service") calls.push(`${msg.domain}.${msg.service} ${msg.target?.entity_id}`);
-            send({ id: msg.id, type: "result", success: true, result });
-            if (msg.type === "subscribe_entities") ws.events = msg.id;
-            if (msg.type === "subscribe_entities") send({ id: msg.id, type: "event", event: { a: Object.fromEntries(Object.entries(entities).map(([id, e]) => [id, { ...e, c: "x", lc: 1, lu: 1 }])) } });
-        }
-    });
-});
+const fake = await fakeHa(entities);
+const { calls, count } = fake;
 
-const plainSettings = { haUrl: `http://127.0.0.1:${wss.address().port}`, haToken: "good-token", brokerUrl: `127.0.0.1:${server.address().port}`, brokerUser: "hac", brokerPassword: "secret" };
+const plainSettings = { haUrl: fake.url, haToken: "good-token", brokerUrl: `127.0.0.1:${server.address().port}`, brokerUser: "hac", brokerPassword: "secret" };
 let sim = await startSim({ language: "en", globalSettings: plainSettings });
 const add = () => ({
     lock: sim.add("switch", { source: "ha", entityId: "lock.door" }, { column: 0 }),
@@ -60,7 +41,6 @@ const add = () => ({
     back: sim.add("switch", { source: "ha", entityId: "lock.back", colorOn: "#3ddc84", colorOff: "#e30018" }, { column: 0, row: 1 }),
     bath: sim.add("slider", { source: "ha", entityId: "climate.bath" }, { column: 0, controller: "Encoder" }),
 });
-const count = (c) => calls.filter((x) => x === c).length;
 try {
     let k = add();
     await sim.sleep(1500);
@@ -87,7 +67,7 @@ try {
     // The door locks slowly: the icon pulses until it is locked, without a question mark
     const frames = new Set();
     const image = () => sim.state.slots.get(k.back).image;
-    const setState = (s) => wss.clients.forEach((c) => c.events && c.send(JSON.stringify({ id: c.events, type: "event", event: { c: { "lock.back": { "+": { s } } } } })));
+    const setState = (s) => fake.set("lock.back", s);
     sim.press(k.back);
     await sim.sleep(200);
     setState("locking");
@@ -137,8 +117,7 @@ try {
     check(String(e), false);
 } finally {
     await sim.stop();
-    wss.close();
-    for (const c of wss.clients) c.terminate();
+    fake.close();
     aedes.close();
     server.close();
 }

@@ -5,6 +5,8 @@ All notable changes to the Home Assistant Controller are documented here.
 ## [Unreleased]
 
 ### Added
+- **Covers stop.** A press while a cover moves stops it, the next one sends it the other way (Switch key, Slider dial, Value key's press), also when a wall switch or an automation started it. Before, a second press turned it round at once. Covers that can't stop do so as before.
+- **Covers on the Multi-state key:** open, 50 % and closed, or any positions you like. The icon pulses while the cover moves, a press then stops it. Garage doors and gates ask before they open.
 - **Switch key: "Ask first".** The first press shows "Press again" for 3 seconds, only a second press switches. **Automatic (the default) asks before a lock is unlocked or a garage door or gate is opened** (device class `garage` or `gate` in Home Assistant); locking and closing act at once. "Always" and "Never" are in the settings window. **Keys for locks and gates you already have need two presses to open after this update.**
 - **Switch key: "Colour when off".** With a colour, a key that is off gets a tinted plate, frame and icon in it, e.g. red for a door that isn't locked; "Automatic" (the default) keeps it grey. Locks and covers name the two colours after their states (locked/unlocked, open/closed).
 

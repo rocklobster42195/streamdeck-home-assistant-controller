@@ -1,0 +1,137 @@
+// Covers against an invented Home Assistant whose blinds take a while: a press while one moves stops
+// it, the next goes the other way; the Multi-state key steps through open, 50 % and closed. Does not
+// touch a real Home Assistant, nor the deckbus of a running Stream Deck.
+//   node tools/sd-sim/covers.mjs [outDir]
+import path from "node:path";
+import { fakeHa } from "./fake-ha.mjs";
+import { startSim } from "./sim.mjs";
+
+process.env.DECKBUS_NAMESPACE ??= "sim-covers";
+const out = path.resolve(process.argv[2] ?? "sim-out", "covers");
+const results = [];
+const check = (name, ok, detail = "") => {
+    results.push(ok);
+    console.log(`${ok ? "PASS" : "FAIL"}  ${name}${detail ? `  (${detail})` : ""}`);
+};
+
+const blind = (a = {}) => ({ s: "closed", a: { supported_features: 15, current_position: 0, device_class: "shutter", ...a } });
+const entities = {
+    "cover.a": blind({ friendly_name: "Rollladen" }),
+    "cover.b": blind({ friendly_name: "Markise" }),
+    "cover.nostop": blind({ friendly_name: "Ohne Stopp", supported_features: 3, current_position: undefined }),
+    "cover.garage": blind({ friendly_name: "Garage", device_class: "garage" }),
+};
+// Motors: 5 % per 100 ms
+const pos = Object.fromEntries(Object.keys(entities).map((id) => [id, 0]));
+const goal = {};
+const timer = setInterval(() => {
+    for (const [id, to] of Object.entries(goal)) {
+        const from = pos[id];
+        pos[id] += Math.sign(to - from) * Math.min(5, Math.abs(to - from));
+        if (pos[id] === to) stand(id);
+        else ha.set(id, to > from ? "opening" : "closing", { current_position: pos[id] });
+    }
+}, 100);
+const stand = (id) => {
+    delete goal[id];
+    ha.set(id, pos[id] > 0 ? "open" : "closed", { current_position: pos[id] });
+};
+const ha = await fakeHa(entities, ({ service, id, data }) => {
+    if (service === "stop_cover") stand(id);
+    else goal[id] = service === "open_cover" ? 100 : service === "close_cover" ? 0 : data.position;
+});
+const sim = await startSim({ language: "en", globalSettings: { haUrl: ha.url, haToken: "good-token" } });
+const states = [{ value: "open", label: "Open" }, { value: "50", label: "Half" }, { value: "closed", label: "Closed" }];
+const text = (id) => decodeURIComponent(sim.state.slots.get(id).image ?? "").replace(/^data:image\/svg\+xml[^,]*;base64,(.*)$/s, (_, b) => Buffer.from(b, "base64").toString());
+const until = (id, p) => sim.waitFor(() => !(id in goal) && pos[id] === p, 8000, `${id} at ${p}`);
+try {
+    const key = sim.add("switch", { source: "ha", entityId: "cover.a" }, { column: 0 });
+    const plain = sim.add("switch", { source: "ha", entityId: "cover.nostop" }, { column: 1 });
+    const garage = sim.add("switch", { source: "ha", entityId: "cover.garage", askFirst: "always" }, { column: 2 });
+    const multi = sim.add("multi-state", { source: "ha", entityId: "cover.b", states }, { column: 3 });
+    const gate = sim.add("multi-state", { source: "ha", entityId: "cover.garage", states }, { column: 0, row: 1 });
+    await sim.sleep(1200);
+
+    // Switch key: open, stop, close, stop, open again
+    sim.press(key);
+    await sim.sleep(700);
+    sim.press(key);
+    await sim.sleep(400);
+    const stopped = pos["cover.a"];
+    check("a press while it opens stops it", ha.count("cover.stop_cover cover.a") === 1 && !("cover.a" in goal) && stopped > 0 && stopped < 100, `at ${stopped} %`);
+    sim.press(key);
+    await sim.sleep(300);
+    check("the next press closes it", ha.count("cover.close_cover cover.a") === 1);
+    sim.press(key);
+    await sim.sleep(300);
+    const again = pos["cover.a"];
+    check("a press while it closes stops it", ha.count("cover.stop_cover cover.a") === 2 && again > 0, `at ${again} %`);
+    sim.press(key);
+    await sim.sleep(300);
+    check("the next press opens it, not closes it further", ha.count("cover.open_cover cover.a") === 2 && ha.count("cover.close_cover cover.a") === 1);
+    await until("cover.a", 100);
+    // A wall switch moves it, the key stops it
+    goal["cover.a"] = 0;
+    await sim.sleep(400);
+    sim.press(key);
+    await sim.sleep(300);
+    check("it also stops a movement started elsewhere", ha.count("cover.stop_cover cover.a") === 3);
+
+    sim.press(plain);
+    await sim.sleep(500);
+    sim.press(plain);
+    await sim.sleep(300);
+    check("a cover that can't stop turns round as before", ha.count("cover.stop_cover cover.nostop") === 0 && ha.count("cover.close_cover cover.nostop") === 1);
+
+    sim.press(garage);
+    sim.press(garage);
+    await sim.sleep(500);
+    sim.press(garage);
+    await sim.sleep(300);
+    check('a garage door stops at once, even with "always ask"', ha.count("cover.open_cover cover.garage") === 1 && ha.count("cover.stop_cover cover.garage") === 1);
+    goal["cover.garage"] = 0;
+    await until("cover.garage", 0);
+    await sim.sleep(200);
+
+    // Multi-state key
+    const frames = new Set();
+    sim.press(multi);
+    for (let i = 0; i < 12; i++) {
+        await sim.sleep(100);
+        frames.add(sim.state.slots.get(multi).image);
+    }
+    check("Multi-state: closed goes on to open, with a pulsing icon", ha.count("cover.open_cover cover.b") === 1 && frames.size > 5 && text(multi).includes("Open"), `${frames.size} pictures`);
+    await until("cover.b", 100);
+    sim.press(multi);
+    await sim.sleep(700);
+    check("then to 50 %, named so on the way", ha.count("cover.set_cover_position cover.b") === 1 && text(multi).includes("Half"));
+    await until("cover.b", 50);
+    await sim.sleep(300);
+    const still = sim.state.slots.get(multi).image;
+    await sim.sleep(500);
+    check("and stands still there", still === sim.state.slots.get(multi).image && text(multi).includes("Half"));
+    sim.press(multi);
+    await sim.sleep(500);
+    sim.press(multi);
+    await sim.sleep(400);
+    check("a press on the way stops it and shows where it is", ha.count("cover.stop_cover cover.b") === 1 && text(multi).includes(`${pos["cover.b"]} %`), `at ${pos["cover.b"]} %`);
+    await sim.snapshot(out, "1-stopped");
+    sim.press(multi);
+    await sim.sleep(300);
+    check("the next press goes on with the list", ha.count("cover.open_cover cover.b") === 2);
+    const opens = ha.count("cover.open_cover cover.garage");
+    sim.press(gate);
+    await sim.sleep(300);
+    check("a garage door asks before it opens here too", ha.count("cover.open_cover cover.garage") === opens);
+    sim.press(gate);
+    await sim.sleep(300);
+    check("the second press opens it", ha.count("cover.open_cover cover.garage") === opens + 1);
+} catch (e) {
+    check(String(e), false);
+} finally {
+    clearInterval(timer);
+    await sim.stop();
+    ha.close();
+}
+console.log(`${results.filter(Boolean).length}/${results.length} passed`);
+process.exit(results.every(Boolean) ? 0 : 1);

@@ -119,9 +119,11 @@ export class SwitchKey extends TopicKey<SwitchKeySettings> {
     /** Whether this press should be confirmed by a second one. */
     private asks(inst: KeyInstance<SwitchKeySettings>): boolean {
         const s = inst.settings;
+        const next = this.source(inst) === "ha" && s.entityId ? this.haToggle.next(inst.id, s.entityId) : undefined;
+        // Stopping never waits
+        if (next === "stop") return false;
         if (s.askFirst === "always" || s.askFirst === "never") return s.askFirst === "always";
-        if (this.source(inst) !== "ha" || !s.entityId) return false;
-        return opensUp(s.entityId, this.entity(inst), this.haToggle.state(inst.id, s.entityId) !== "on");
+        return next !== undefined && opensUp(s.entityId!, this.entity(inst), next === "on");
     }
 
     protected override press(inst: KeyInstance<SwitchKeySettings>, inMulti: boolean): void {

@@ -23,3 +23,9 @@ export function svgUri(parts: string[]): string {
     const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${SIZE}" height="${SIZE}" viewBox="0 0 ${SIZE} ${SIZE}">${parts.join("")}</svg>`;
     return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
 }
+
+/** A colour (#RRGGBB) faded into the key's black background, for pictures that can't be translucent. */
+export function dimmed(color: string, opacity: number): string {
+    const m = /^#([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(color);
+    return m ? `#${m.slice(1).map((h) => Math.round(parseInt(h, 16) * opacity).toString(16).padStart(2, "0")).join("")}` : color;
+}

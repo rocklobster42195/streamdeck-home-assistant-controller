@@ -22,6 +22,7 @@
         "sim:dial": "node tools/sd-sim/dial.mjs sim-out",
         "sim:discovery": "node tools/sd-sim/discovery.mjs sim-out",
         "sim:ha": "node tools/sd-sim/ha.mjs sim-out",
+        "sim:covers": "node tools/sd-sim/covers.mjs sim-out",
         "showcase": "DECKBUS_NAMESPACE=showcase node tools/sd-sim/showcase.mjs"
     },
     "devDependencies": {

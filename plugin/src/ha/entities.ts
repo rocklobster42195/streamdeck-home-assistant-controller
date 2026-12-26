@@ -70,6 +70,7 @@ const DIALS = new Set(["light", "fan", "cover", "climate", "number", "input_numb
 export function haFits(entityId: string, e?: HassEntity): ActionKind[] {
     const d = domainOf(entityId);
     const dial = DIALS.has(d) && !(e && ((d === "light" && !dimmable(e)) || !settable(e)));
+    if (d === "cover") return dial ? ["switch", "slider", "multi-state"] : ["switch", "multi-state"];
     if (SWITCHABLE[d]) return dial ? ["switch", "slider"] : ["switch"];
     if (d === "climate") return ["slider"];
     if (d === "number" || d === "input_number") return ["slider", "value"];

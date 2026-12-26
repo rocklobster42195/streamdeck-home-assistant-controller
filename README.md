@@ -62,6 +62,7 @@ Switches a light, plug or anything else with two states, and shows the state the
 - After a press the key shows the new state at once. If the device doesn't confirm within 3 seconds, the key goes back, so it never shows something that didn't happen.
 - **Value line (optional):** a second value under the icon, e.g. the plug's power "42 W", from the same device or another one, also from an attribute. With colour ranges the key takes the colour of the range the value is in (green, red from 1000 W).
 - **Ask first:** unlocking a lock or opening a garage door or gate takes a second press within 3 seconds ("Press again"); locking and closing act at once. In the settings window you can have a key always ask, or never. *How it works:* garage doors and gates are recognised by their device class in Home Assistant (`garage`, `gate`). In a multi action the key never asks.
+- **Covers stop:** a press while a blind, awning or door moves stops it, the next press sends it the other way. This also works for a movement started elsewhere (a wall switch, an automation). *How it works:* Home Assistant has to report "opening"/"closing" and the cover has to support stopping (`cover.stop_cover`); one that can't stop turns round as before.
 - **With Home Assistant:** lights, switches, input booleans, fans, sirens, humidifiers, locks and covers. *How it works:* HA-C calls the entity's own service (`light.turn_on` / `turn_off`, `lock.lock` / `unlock`, `cover.open_cover` / `close_cover` …) and shows the state HA reports back.
 - **With MQTT:** `ON`/`OFF`, `true`/`false`, `1`/`0` and `open`/`closed` are recognised without setting anything; the key answers in the same words the device uses. Without a state topic (a gate that reports nothing) the key sends on and off by turns.
 
@@ -89,6 +90,7 @@ Steps through a list on every press, e.g. a fan off → 1 → 2 → 3 → off, a
 
 - Each state has a name, an icon and a colour; dots under the name show where you are in the list. The short panel shows the states in one line; a click opens them in the settings window.
 - **With Home Assistant:** pick a *select* or *input select*. Its options become the states; remove the ones the key should skip. *How it works:* HA-C calls `select.select_option` with the next option.
+- **Covers** step through open, 50 % and closed; add any other position as a state with its number (0 closed, 100 open). The icon pulses while the cover moves, a press then stops it, and the next one goes on with the list. Garage doors and gates ask before they open.
 - **With MQTT:** "Add …" takes the value the device reports right now into the list.
 
 ### Slider *(dial, Stream Deck + only)*
@@ -98,7 +100,7 @@ Sets a value by turning: a lamp's brightness, a thermostat's setpoint, a blind's
 | Control | What it does |
 |---|---|
 | Rotate | Change the value (the step comes from HA, or the one you set) |
-| Push / tap the display | Lights, fans, blinds: on and off. Thermostats: the next mode (e.g. auto → heat → off). MQTT: your choice |
+| Push / tap the display | Lights, fans, blinds: on and off; a moving blind stops. Thermostats: the next mode (e.g. auto → heat → off). MQTT: your choice |
 
 - **Looks:** the **open ring** (the default, as Home Assistant draws its cards: the value with a handle, a thermostat with a dot at the room temperature), the **half circle**, the **ring** or the **pie**.
 - The display follows at once; the device gets the latest value at most every 150 ms, so fast turning doesn't flood it. Without a confirmation within 3 seconds, the dial goes back to what the device reports.

@@ -8,6 +8,7 @@ import { entities as mqttEntities } from "../discovery/ha-discovery";
 import { fits, PALETTE, settingsFor, type ActionKind, type HaEntity } from "../discovery/ha-entities";
 import { ha } from "../ha/connection";
 import type { HaRegistry } from "../ha/ha-connection";
+import { coverOptions, coverPosition } from "../ha/covers";
 import { domainOf, haFits, haName, haOptions } from "../ha/entities";
 import { haListIcon } from "../ha/icons";
 import { broker } from "../mqtt/connection";
@@ -84,8 +85,14 @@ export function initDevicePicker(): void {
 function haSettings(entityId: string, action: ActionKind): Record<string, unknown> {
     const common = { source: "ha", entityId, haEntity: "", label: "" };
     if (action === "switch") return { ...common, iconOn: "", iconOff: "" };
-    // A select's options become the states, each with a colour; names and icons can be added after
-    if (action === "multi-state") return { ...common, states: haOptions(ha.entities[entityId]).map((value, i) => ({ value, color: PALETTE[i % PALETTE.length] })) };
+    // A select's options (a cover: open, half way, closed) become the states, each with a colour;
+    // names and icons can be added after
+    if (action === "multi-state") {
+        const e = ha.entities[entityId];
+        const cover = domainOf(entityId) === "cover";
+        const values = cover ? coverOptions(e) : haOptions(e);
+        return { ...common, states: values.map((value, i) => ({ value, ...(cover && coverPosition(value) !== undefined ? { label: `${value} %` } : {}), color: PALETTE[i % PALETTE.length] })) };
+    }
     // The dial takes range, step and unit from HA; own values would override them
     if (action === "slider") return { ...common, icon: "", unit: "", step: "", decimals: "" };
     return action === "value" ? { ...common, icon: "", unit: "" } : { ...common, icon: "" };

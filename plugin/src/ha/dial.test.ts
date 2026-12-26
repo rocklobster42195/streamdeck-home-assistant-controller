@@ -52,10 +52,10 @@ describe("HA entities on the Slider dial", () => {
     });
     it("offers only covers and fans whose value can be set", () => {
         const gate = entity("cover.gate", "closed", { supported_features: 3 });
-        expect(haFits("cover.gate", gate)).toEqual(["switch"]);
+        expect(haFits("cover.gate", gate)).toEqual(["switch", "multi-state"]);
         expect(haDial(gate)).toMatchObject({ fixed: true, toggles: true });
         const blind = entity("cover.blind", "open", { supported_features: 15, current_position: 40 });
-        expect(haFits("cover.blind", blind)).toEqual(["switch", "slider"]);
+        expect(haFits("cover.blind", blind)).toEqual(["switch", "slider", "multi-state"]);
         expect(haDial(blind)?.fixed).toBe(false);
         expect(haFits("fan.plain", entity("fan.plain", "on", { supported_features: 48 }))).toEqual(["switch"]);
     });

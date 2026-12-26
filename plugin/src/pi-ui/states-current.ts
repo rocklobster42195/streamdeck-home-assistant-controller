@@ -4,12 +4,16 @@
 import { nextRequestId, registerStatesCurrent, sd } from "@rocklobster42195/streamdeck-kit/pi";
 import type { PiPush } from "../pi/protocol";
 
+/** A cover part of the way: its position rather than "open". */
+const coverPosition = (msg: { state?: string; attributes: { name: string; value: string }[] }) =>
+    msg.state === "open" ? msg.attributes.find((a) => a.name === "current_position" && a.value !== "100")?.value : undefined;
+
 let asked = 0;
 let answer: ((value: string | undefined) => void) | undefined;
 
 export function initStatesCurrent(): void {
     sd.onMessage((msg: PiPush) => {
-        if (msg?.event === "ha-attributes-result" && msg.requestId === asked) answer?.(msg.state);
+        if (msg?.event === "ha-attributes-result" && msg.requestId === asked) answer?.(coverPosition(msg) ?? msg.state);
         else if (msg?.event === "topic-info-result" && msg.requestId === asked) {
             const field = String(sd.settings.field ?? "");
             answer?.(field ? msg.info.fields.find((x) => x.path === field)?.value : msg.info.payload);

@@ -1,12 +1,18 @@
 // Switching a Home Assistant entity from a key: calls the domain's service (light.turn_on, lock.lock,
 // cover.open_cover, …), shows the new state at once and goes back if HA doesn't confirm within 3 s.
+// A press on a cover that is moving stops it; the next one sends it the other way.
 import streamDeck from "@elgato/streamdeck";
 import { OptimisticStore } from "@rocklobster42195/streamdeck-kit";
 import { ha } from "../ha/connection";
+import { CoverMotion, stoppable } from "../ha/covers";
 import { haMoving, haSwitchService, haSwitchState, movesSlowly } from "../ha/entities";
 import type { SwitchState } from "../mqtt/switch-state";
 
 const CONFIRM_MS = 3000;
+
+/** Shared by all keys and dials: a cover stopped with one of them goes on from any other. */
+export const covers = new CoverMotion();
+ha.onEntities((entities) => covers.track(entities));
 
 export class HaToggle {
     private readonly optimistic = new OptimisticStore<{ state: SwitchState }>();
@@ -26,9 +32,28 @@ export class HaToggle {
         return haMoving(e) || (movesSlowly(entityId) && this.state(id, entityId) !== haSwitchState(e));
     }
 
-    /** Switch to the other state; false when the entity can't be switched. */
+    /** What the next press does. */
+    next(id: string, entityId: string): "on" | "off" | "stop" {
+        const e = ha.entities[entityId];
+        const state = this.state(id, entityId);
+        // Just asked to move counts as moving, before HA says so
+        const asked = state !== haSwitchState(e);
+        if (stoppable(e) && (asked || covers.moving(entityId))) return "stop";
+        if (e && !asked && covers.stoppedClosing(e)) return "on";
+        return state === "on" ? "off" : "on";
+    }
+
+    /** Switch to the other state, or stop a moving cover; false when the entity can't be switched. */
     press(id: string, entityId: string): boolean {
-        const turnOn = this.state(id, entityId) !== "on";
+        const next = this.next(id, entityId);
+        if (next === "stop") {
+            if (!ha.connection) return false;
+            streamDeck.logger.info(`[ha] cover.stop_cover ${entityId}`);
+            this.optimistic.clear(id);
+            void ha.call("cover", "stop_cover", entityId);
+            return true;
+        }
+        const turnOn = next === "on";
         const call = haSwitchService(entityId, turnOn);
         if (!call || !ha.connection) return false;
         streamDeck.logger.info(`[ha] ${call.domain}.${call.service} ${entityId}`);

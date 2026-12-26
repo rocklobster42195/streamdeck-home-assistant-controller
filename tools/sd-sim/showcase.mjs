@@ -48,7 +48,7 @@ try {
     sim.add("slider", { stateTopic: "zigbee2mqtt/Dining Lamp", field: "brightness", commandTopic: "zigbee2mqtt/Dining Lamp/set", template: '{"brightness":{value}}', min: "0", max: "254", step: "10", label: "Dining", percent: true, panoramaMember: true }, { column: 0, ...enc });
     sim.add("slider", { stateTopic: "home/thermostat/setpoint", commandTopic: "home/thermostat/setpoint/set", min: "15", max: "26", step: "0.5", unit: "°C", actualTopic: "home/thermostat/temperature", label: "Bathroom", color: "#6cc4ff", panoramaMember: true }, { column: 1, ...enc });
     sim.add("slider", { stateTopic: "home/blind/position", commandTopic: "home/blind/set", unit: "%", look: "ring", label: "Blind", icon: "mdiBlindsHorizontal", panoramaMember: true }, { column: 2, ...enc });
-    sim.add("slider", { stateTopic: "zigbee2mqtt/Terrace Lamp", field: "brightness", commandTopic: "zigbee2mqtt/Terrace Lamp/set", template: '{"brightness":{value}}', min: "0", max: "254", step: "10", label: "Terrace", percent: true, panoramaMember: true }, { column: 3, ...enc });
+    sim.add("slider", { stateTopic: "zigbee2mqtt/Terrace Lamp", field: "brightness", commandTopic: "zigbee2mqtt/Terrace Lamp/set", template: '{"brightness":{value}}', min: "0", max: "254", step: "10", label: "Terrace", percent: true, look: "bar", icon: "mdiLightbulb" }, { column: 3, ...enc });
     await sim.sleep(6000);
     console.log("wrote", await sim.snapshot(out, "overview"));
 } finally {

@@ -10,9 +10,9 @@ Switch and show your smart home on your Stream Deck: lights, plugs, sensors, sce
 
 **Looking for something simpler?** If you only use Home Assistant and want a lean, proven plugin, have a look at the [Home Assistant plugin by cgiesche](https://github.com/cgiesche/streamdeck-homeassistant): it has been around for years and does the basics very well. HA-C's focus is different: Home Assistant and MQTT side by side, gauges and dials, a short settings panel with a settings window for the details, and working together with the other plugins of its family.
 
-**Status:** beta, in daily use on a Stream Deck +. All actions work with Home Assistant entities and with MQTT topics.
+**Status:** beta, in daily use on a Stream Deck +. Switch, Value, Trigger, Multi-state and Slider work with Home Assistant entities and with MQTT topics; Cover Light, Event and Message need Home Assistant. The plugin speaks English and German.
 
-<img src="docs/screenshots/overview.png" width="800" alt="HA-C on a Stream Deck +: switch keys for lamps, value keys with a number, a gauge and an open ring, a power key, a garage and a scene key, and four dials with a lamp, a thermostat, a blind and another lamp"/>
+<img src="docs/screenshots/overview.png" width="800" alt="HA-C on a Stream Deck +: switch keys for lamps, value keys with a number, a gauge and an open ring, a power key, a garage and a scene key, and four dials: a lamp and a thermostat on an open ring, a blind on a ring, and a lamp with the bar look"/>
 
 *The picture comes from the simulator with invented lamps, sensors and a blind (`npm run showcase`).*
 
@@ -23,6 +23,7 @@ Switch and show your smart home on your Stream Deck: lights, plugs, sensors, sce
 - [The settings: short panel and settings window](#the-settings-short-panel-and-settings-window)
 - [Picking a device](#picking-a-device)
 - [Names, icons and colours](#names-icons-and-colours)
+- [Your Stream Deck in Home Assistant](#your-stream-deck-in-home-assistant)
 - [Night mode](#night-mode)
 - [Panorama effects behind the dials](#panorama-effects-behind-the-dials)
 - [Connecting to Home Assistant](#connecting-to-home-assistant)
@@ -54,6 +55,7 @@ Everything else is optional and waits behind **More settings …**.
 | [Trigger](#trigger-key) | key | a scene, script, button or automation; a fixed MQTT command |
 | [Multi-state](#multi-state-key) | key | stepping through a list: a fan's speeds, a heating mode, scenes |
 | [Slider](#slider-dial-stream-deck--only) | dial | brightness, a thermostat's setpoint, a blind's position, a number |
+| [Cover Light](#cover-light-key) | key | lamps in the cover colour of the music that is playing |
 | [Event](#event-key-and-dial) | key, dial | starting your own automations: press, double press, long press, turning |
 | [Message](#message-key) | key | messages from Home Assistant, e.g. that the washing machine is done |
 
@@ -73,7 +75,7 @@ Switches a light, plug or anything else with two states, and shows the state the
 
 Shows a value: a temperature, power, humidity, a door's state, the weather.
 
-- **Looks:** **Text** (the value large, the unit below, optionally with an icon on top) **Half circle** (a gauge between minimum and maximum) or **Open** (the same on a ring open at the bottom, like the Slider dial: the value in the middle, the colour ranges as bands, e.g. for CO2).
+- **Looks:** **Text** (the value large, the unit below, optionally with an icon on top), **Half circle** (a gauge between minimum and maximum) or **Open** (the same on a ring open at the bottom, like the Slider dial: the value in the middle, the colour ranges as bands, e.g. for CO2).
 - **Second line (optional):** another value below the first, e.g. humidity under the temperature.
 - **Attributes:** besides the state, any attribute of an entity, e.g. a thermostat's `current_temperature` or the weather's `wind_speed`.
 - **Colours:** a base colour and as many ranges as you like ("from 25 °C: red").
@@ -112,14 +114,31 @@ Sets a value by turning: a lamp's brightness, a thermostat's setpoint, a blind's
 | Control | What it does |
 |---|---|
 | Rotate | Change the value (the step comes from HA, or the one you set) |
-| Push / tap the display | Lights, fans, blinds: on and off; a moving blind stops. Thermostats: the next mode (e.g. auto → heat → off). MQTT: your choice |
+| Push / tap the display | Fans, blinds: on and off; a moving blind stops. Thermostats: the next mode (e.g. auto → heat → off). MQTT: your choice |
+| Lights (Home Assistant): push | On and off |
+| Lights (Home Assistant): hold the push | The settings mode (see below) |
+| Lights (Home Assistant): tap the display | Back to the lamp's **preset**; without one, on and off |
+| Lights (Home Assistant): long tap | Saves how the lamp is now as its preset |
 
-- **Looks:** the **open ring** (the default, as Home Assistant draws its cards: the value with a handle, a thermostat with a dot at the room temperature), the **half circle**, the **ring**, the **pie** or the **bar** (Stream Deck's own layout, as Elgato's dials: name, icon, value and a bar; the touch strip's background shows through, a Panorama effect doesn't).
+- **Looks:**
+  - **Open ring** (the default, as Home Assistant draws its cards): the value with a handle, a thermostat with a dot at the room temperature.
+  - **Half circle**, **ring** and **pie**.
+  - **Bar:** Stream Deck's own layout, like Elgato's dials: name, icon, value and a bar in the lamp's colour or your colour ranges. The touch strip's own background shows through; a Panorama effect isn't shown on this dial.
+- **Settings mode for lamps** (Home Assistant): hold the push to set what the lamp can do: colour temperature, hue, saturation and its effects. Turn to change, push for the next one (in the list of effects a push starts the marked one), tap to go back; after 10 seconds the dial goes back by itself. A lamp that only dims has no settings mode.
 - The display follows at once; the device gets the latest value at most every 150 ms, so fast turning doesn't flood it. Without a confirmation within 3 seconds, the dial goes back to what the device reports.
 - **With Home Assistant:** range, step and unit come from HA, there is nothing to set up. *How it works:* a light turns its brightness in percent (`light.turn_on` with `brightness_pct`; 0 % switches it off), a fan its speed (`fan.set_percentage`), a cover its position (`cover.set_cover_position`), a thermostat its setpoint (`climate.set_temperature`) within HA's limits, a push steps through its `hvac_modes` (`climate.set_hvac_mode`); `number` and `input_number` use `set_value`.
 - **Garage doors and gates** ask before they open: a push shows "Press again", and turning up shows the position and waits for a push. Closing acts at once.
 - **With MQTT:** enter the device's range as minimum and maximum. Devices count brightness differently (zigbee2mqtt 0–254, Homematic 0–255, others 0–100); with **Show in percent** the dial shows 0–100 % and sends in the device's range. With an actual-value topic it becomes a thermostat.
 - **Effects behind the dial:** see [Panorama effects](#panorama-effects-behind-the-dials).
+
+### Cover Light *(key)*
+
+Lamps in Home Assistant light up in the cover colour of the music playing on your deck, and change with every track. Press again, and they go back to how they were.
+
+- **What it follows:** the active player of the [other plugins](#works-with-other-plugins-deckbus) (Music Assistant, Sonos or System Audio Controller), or one you pick. Without one of them there is no cover colour.
+- **Lamps:** pick any number of colour lamps. They get the colour vivid, the key shows the cover's own. A lamp you switch off by hand stays off.
+- **Transition** (0–10 seconds) and **brightness** (kept, or a fixed one) are yours to set.
+- A key that is on keeps working while another page is shown, and after a restart.
 
 ### Event *(key and dial)*
 
@@ -184,9 +203,24 @@ The **Device** field lists what fits the action: lights and switches for the Swi
 - **Icons:** keys show the icon Home Assistant shows for the entity, and it changes with the state as in HA: a cloud or a sun for the weather, a battery's level, a lock open or closed. An icon you set on the entity in HA wins; one you pick on the key wins over that. *How it works:* HA-C asks HA for its icon tables (`frontend/get_icons`) and picks the icon as HA's own frontend does.
 - **Colours:** the colour picker offers 17 standard colours around the colour wheel, your recent colours, a colour wheel with brightness, hex and R/G/B.
 
+## Your Stream Deck in Home Assistant
+
+Switch on **Show Stream Deck in Home Assistant** in Connections (it is off by default). With an MQTT broker that Home Assistant uses too, you get these devices and entities:
+
+| Device | Entity | For |
+|---|---|---|
+| HA-C on your PC | Cover colour (sensor) | the colour of what is playing, with player, title and artist as attributes |
+| | Stream Deck (binary sensor) | whether Stream Deck is running |
+| | Cover light (switch) | switches your Cover Light keys |
+| Each Stream Deck | Night mode (switch) and its brightness (number) | see [Night mode](#night-mode) |
+| | one event entity per [Event](#event-key-and-dial) key or dial | your automations |
+| | a notify and an event entity, with a [Message](#message-key) key | sending messages, and learning that they were seen |
+
+Without a broker there is only the sensor `sensor.ha_c_cover_color`; it is gone after Home Assistant restarts, until the colour changes. Switching the option off removes everything again.
+
 ## Night mode
 
-With an MQTT broker and **Show Stream Deck in Home Assistant** in Connections, each Stream Deck is a device in Home Assistant with a switch **Night mode** and a number **Night mode brightness** (10–100 %). Switch it from an automation, or with a Switch key of HA-C on that switch.
+With an MQTT broker and **Show Stream Deck in Home Assistant** in Connections, each Stream Deck has a switch **Night mode** and a number **Night mode brightness** (10–100 %). Switch it from an automation, or with a Switch key of HA-C on that switch.
 
 - It makes HA-C's own keys and dials darker, new messages too. A plugin can't change the deck's own brightness, nor the keys of other plugins.
 - It survives a restart. Switching **Show Stream Deck in Home Assistant** off ends it.
@@ -233,7 +267,7 @@ Command topic, payload templates like `{"state":"{value}"}`, retain and QoS can 
 
 ## Home Assistant or MQTT?
 
-Both work for every action; a key uses one of them (its **source**).
+Both work for Switch, Value, Trigger, Multi-state and Slider; a key uses one of them (its **source**).
 
 - **Home Assistant** is the simpler choice for everything HA knows: entities by room, HA's names, icons and state texts, ranges and modes come along, and scenes, scripts and automations run.
 - **MQTT** talks to the device directly, without going through HA: useful for devices HA doesn't have, when HA is down, or for very fast feedback. Devices that announce themselves through **MQTT discovery** (zigbee2mqtt, Tasmota, ESPHome, AWTRIX and many others) are set up just as easily.
@@ -242,10 +276,10 @@ Both work for every action; a key uses one of them (its **source**).
 
 ## Works with other plugins (deckbus)
 
-HA-C is part of a family of Stream Deck plugins (Music Assistant Controller, X-Air Controller, System Audio Controller) that talk to each other through **deckbus**, a small local bus (see the [protocol](https://github.com/rocklobster42195/streamdeck-kit/blob/main/docs/deckbus-protocol.md)).
+HA-C is part of a family of Stream Deck plugins (Music Assistant Controller, Sonos Controller, X-Air Controller, System Audio Controller) that talk to each other through **deckbus**, a small local bus (see the [protocol](https://github.com/rocklobster42195/streamdeck-kit/blob/main/docs/deckbus-protocol.md)).
 
 - **Offers:** whether Home Assistant or the MQTT broker is reachable (`status`), where HA-C's keys and dials are (`actions`), the Panorama row it knows (`panorama-rows`), and its part of a shared Panorama.
-- **Uses:** the Panorama of the other plugins' dials in the same row: one effect across all of them, with colours and levels from each.
+- **Uses:** the Panorama of the other plugins' dials in the same row: one effect across all of them, with colours and levels from each. The players and their cover colours, for [Cover Light](#cover-light-key) and the Cover colour sensor.
 - **Only with your permission:** ticking or unticking a dial of another plugin in the Panorama map asks that plugin to change it.
 
 HA-C works the same without other plugins.
@@ -277,6 +311,11 @@ npm run sim:value     # Value keys in both looks with colour ranges
 npm run sim:keys      # Trigger (with confirmation) and Multi-state keys
 npm run sim:ha        # keys against an invented Home Assistant, encrypted token and password
 npm run sim:dial      # Slider dials: a lamp, a thermostat, a blind
+npm run sim:bar       # the Slider's bar look
+npm run sim:covers    # covers: open, stop, close
+npm run sim:long      # a second action on a long press
+npm run sim:asks      # asking before a lock or gate opens
+npm run sim:events    # Event, Message and the night mode
 npm run sim:discovery # MQTT discovery: pick a device, the key and dial work
 npm run pi:preview    # the settings pages in a browser, with invented data
 npm run watch         # rebuild and restart the plugin in Stream Deck
@@ -298,7 +337,7 @@ Home Assistant Controller is one of a small family of Stream Deck plugins. They 
 
 What they have in common:
 
-- **The same look and feel.** Keys and dials are drawn by the same kit: one symbol size, the same colours, errors always in the same place, and a settings window in one style with diagnostics, in English, German and Spanish.
+- **The same look and feel.** Keys and dials are drawn by the same kit: one symbol size, the same colours, errors always in the same place, and a settings window in one style with diagnostics, in English and German (Sonos Controller also in Spanish).
 - **One Panorama across plugins.** Dials of different plugins in one row share an effect (particles, a picture, a webcam, …) as if they were one display.
 - **They find each other.** Through [deckbus](#works-with-other-plugins-deckbus) the plugins share players and colours without any setup, on your computer only.
 - **Reusable.** The kit is open, MIT licensed and on npm as [`@rocklobster42195/streamdeck-kit`](https://www.npmjs.com/package/@rocklobster42195/streamdeck-kit). If you build Stream Deck plugins yourself, take what helps.

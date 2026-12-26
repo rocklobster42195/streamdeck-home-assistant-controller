@@ -54,6 +54,7 @@ async function renderEncoder(slot) {
     const W = 200;
     const H = 100;
     const fb = slot.feedback ?? {};
+    if (slot.layout === "$B1") return renderB1(fb, W, H);
     const pixmapKey = Object.keys(fb).find((k) => typeof fb[k] === "string" && fb[k].startsWith("data:image"));
     const nested = Object.values(fb).find((v) => v && typeof v === "object" && typeof v.value === "string" && v.value.startsWith("data:image"));
     const img = pixmapKey ? fb[pixmapKey] : nested?.value;
@@ -62,6 +63,26 @@ async function renderEncoder(slot) {
         .map(([k, v], i) => `<text x="8" y="${20 + i * 18}" font-family="Segoe UI, sans-serif" font-size="13" fill="#ddd">${escapeXml(`${k}: ${typeof v === "object" ? JSON.stringify(v) : v}`)}</text>`)
         .join("");
     return sharp(Buffer.from(`<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="#111"/>${text}</svg>`)).png().toBuffer();
+}
+
+/** Stream Deck's own bar layout $B1, close to how the device draws it (title, icon, value, bar). */
+async function renderB1(fb, W, H) {
+    const text = (item) => (item && typeof item === "object" ? item : { value: item ?? "" });
+    const title = text(fb.title);
+    const value = text(fb.value);
+    const bar = text(fb.indicator);
+    const fill = Math.round((106 * Math.min(100, Math.max(0, Number(bar.value) || 0))) / 100);
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${W}" height="${H}"><rect width="${W}" height="${H}" fill="#000"/>
+        <text x="16" y="28" font-family="Arial, sans-serif" font-size="16" font-weight="600" fill="${title.color ?? "#fff"}">${escapeXml(title.value)}</text>
+        <text x="184" y="${56 + (value.font?.size ?? 24) / 3}" text-anchor="end" font-family="Arial, sans-serif" font-size="${value.font?.size ?? 24}" font-weight="600" fill="${value.color ?? "#fff"}">${escapeXml(value.value)}</text>
+        <clipPath id="c"><rect x="77" y="79" width="106" height="10" rx="5"/></clipPath>
+        <rect x="77" y="79" width="106" height="10" rx="5" fill="#333"/>
+        <rect x="77" y="79" width="${fill}" height="10" fill="${bar.bar_fill_c ?? "#fff"}" clip-path="url(#c)"/></svg>`;
+    const icon = text(fb.icon).value;
+    return sharp(Buffer.from(svg))
+        .composite(icon ? [{ input: await imageToPng(icon, 48, 48), left: 16, top: 40 }] : [])
+        .png()
+        .toBuffer();
 }
 
 async function imageToPng(dataUri, w, h) {

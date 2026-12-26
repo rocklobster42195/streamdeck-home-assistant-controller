@@ -42,7 +42,7 @@ try {
     const desk = JSON.parse(configs.find((m) => m.payload.includes('"Desk"'))?.payload ?? "{}");
     const knob = JSON.parse(configs.find((m) => m.payload.includes('"Knob"'))?.payload ?? "{}");
     const notify = JSON.parse(configs.find((m) => m.topic.includes("/notify/"))?.payload ?? "{}");
-    check("discovery: one event entity per named key, one notify entity", new Set(configs.map((m) => m.topic)).size === 4, configs.map((m) => m.topic).join(" "));
+    check("discovery: one event entity per named key, one notify entity and one for acknowledging", new Set(configs.map((m) => m.topic)).size === 5, configs.map((m) => m.topic).join(" "));
     check("a dial's entity also knows turning", desk.event_types?.length === 3 && knob.event_types?.length === 5);
     check("a config of no known key is removed", sent.some((m) => m.topic.endsWith("deadbeef_gone/config") && m.payload === "" && m.retain));
     check("the keys are remembered in the global settings", Object.values(sim.state.globalSettings.haDecks ?? {}).some((d) => d.events.desk && d.notifySeen));
@@ -87,6 +87,8 @@ try {
     check("one for another deck stays away", !svg(msg).includes("Not for"));
     sim.press(msg);
     await sim.sleep(100);
+    const acked = ha.fired.find(([t]) => t === "ha_c_message_acknowledged")?.[1];
+    check("acknowledging is reported over both ways", acked?.message === "Someone is at the front door" && sent.some((m) => m.topic.endsWith("/acknowledged") && m.payload.includes("front door") && !m.retain));
     check("a press acknowledges it, the one before comes back", svg(msg).includes("washing") && !svg(msg).includes(">2</text>"));
     const context = slot(msg);
     sim.remove(msg);
@@ -105,6 +107,12 @@ try {
     sim.press(again);
     await sim.sleep(100);
     check("nothing left: the quiet key", svg(again).includes("News"));
+
+    sim.piOpen(key);
+    sim.piSend(key, { event: "deck-ids", requestId: 7, name: "Table" });
+    await sim.sleep(200);
+    const ids = sim.state.piMessages.find((m) => m.event === "deck-ids-result")?.ids;
+    check("the settings know the entities", ids?.event === "event.stream_deck_table" && ids.notify.startsWith("notify.stream_deck"), JSON.stringify(ids));
 
     sent.length = 0;
     sim.setGlobalSettings({ ...sim.state.globalSettings, haDevice: false, haUrl: plain.url });

@@ -107,3 +107,6 @@ hac-states-summary { display: flex; flex-direction: column; gap: 6px; }
 .hac-usage { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; padding: 10px 12px; }
 .hac-code { align-self: stretch; margin: 0; padding: 10px; background: var(--pi-control); border: 1px solid var(--pi-control-border); border-radius: var(--pi-radius); font-family: Consolas, "SF Mono", monospace; font-size: 12px; white-space: pre-wrap; overflow-wrap: anywhere; user-select: text; }
 hac-test-message { display: block; padding: 8px 12px 10px; }
+.hac-tabs { align-self: stretch; display: flex; border-bottom: 1px solid var(--pi-control-border); }
+.hac-tab { background: none; border: none; border-bottom: 2px solid transparent; margin-bottom: -1px; padding: 6px 12px; color: var(--pi-text-3); font: inherit; cursor: pointer; }
+.hac-tab[aria-selected="true"] { color: inherit; border-bottom-color: var(--pi-accent); }

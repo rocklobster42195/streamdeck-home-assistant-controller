@@ -1,5 +1,5 @@
 // Message key: shows messages Home Assistant sends to the deck ("The washing machine is done"),
-// newest first; a new one flashes, a press acknowledges it. They arrive as the event `ha_c_message`
+// newest first; a new one flashes, a press acknowledges it and tells Home Assistant so. They arrive as the event `ha_c_message`
 // over the WebSocket connection, or through the deck's notify entity over MQTT (see ha-device/decks.ts).
 import streamDeck, { action, type DidReceiveSettingsEvent, type KeyAction, type KeyDownEvent, SingletonAction, type TitleParametersDidChangeEvent, type WillAppearEvent, type WillDisappearEvent } from "@elgato/streamdeck";
 import type { JsonObject } from "@elgato/utils";
@@ -19,6 +19,7 @@ import { renderKeyHint } from "../render/switch-key";
 import { deckOf } from "./deck";
 
 export const MESSAGE_EVENT = "ha_c_message";
+export const ACKNOWLEDGED_EVENT = "ha_c_message_acknowledged";
 
 type Settings = JsonObject & {
     label?: string;
@@ -118,7 +119,12 @@ export class MessageKey extends SingletonAction<Settings> {
     /** Acknowledges the message shown; the one before it comes back. */
     override onKeyDown(ev: KeyDownEvent<Settings>): void {
         const inst = this.instances.get(ev.action.id);
-        if (inst?.shown) this.board.acknowledge(deckKey(inst.deck.id), inst.shown.id);
+        const m = inst?.shown && this.board.acknowledge(deckKey(inst.deck.id), inst.shown.id);
+        if (!inst || !m) return;
+        // The message is gone either way; HA hears of it when it can
+        const data = { message: m.text, ...(m.title ? { title: m.title } : {}), ...(m.tag ? { tag: m.tag } : {}) };
+        deckEntities.reportAcknowledged(inst.deck, data);
+        void ha.fireEvent(ACKNOWLEDGED_EVENT, { ...data, deck: inst.deck.name });
     }
 
     private render(inst: Instance): void {

@@ -3,12 +3,14 @@
 // and what HAC knows about one topic (its payload, JSON fields, a scheme suggestion). While a
 // settings panel is open, HAC listens to every topic ("#"), so the search sees the whole broker.
 import streamDeck from "@elgato/streamdeck";
+import { deckOf } from "../actions/deck";
 import { deckPeers } from "../bus/hac-bus";
 import { copyToClipboard, registerDiagnostics, piBridge, type PiPushMessage } from "@rocklobster42195/streamdeck-kit/bridge";
 import { mdiOptions } from "@rocklobster42195/streamdeck-kit/mdi";
 import { playerOptions } from "@rocklobster42195/streamdeck-kit";
 import { hacPlayers } from "../bus/hac-players";
 import { reconnectBroker, reconnectHa, SECRETS, secretStates, setSecret, type SecretName } from "../connections";
+import { deckEntities } from "../ha-device/device";
 import { ha } from "../ha/connection";
 import { haAttributes, haName } from "../ha/entities";
 import { shortHaAddress } from "../ha/url";
@@ -49,6 +51,12 @@ export function initPiBridge(): void {
     // The example for Home Assistant (<hac-usage>)
     piBridge.handle("copy", async (msg) => {
         await piBridge.reply(json({ event: "copied", ok: await copyToClipboard(String(msg.text ?? "")) }));
+    });
+    piBridge.handle("deck-ids", async (msg, actionId) => {
+        const device = streamDeck.actions.getActionById(actionId)?.device;
+        const { entities } = await ha.registry().catch(() => ({ entities: [] }));
+        const ids = device && deckEntities.ids(deckOf(device), String(msg.name ?? ""), entities);
+        await piBridge.reply(json({ event: "deck-ids-result", requestId: msg.requestId as number, ids }));
     });
     piBridge.handle("ha-attributes", async (msg) => {
         const e = ha.entities[String(msg.entityId ?? "")];

@@ -95,6 +95,24 @@ describe("DeckEntities", () => {
         expect(s.published).toEqual([{ topic: t.eventConfig("old"), payload: "", retain: true }]);
     });
 
+    it("a Message key also brings the entity for acknowledged messages; ids come from HA's registry", () => {
+        const s = setup();
+        s.restore();
+        s.d.setEnabled(true);
+        s.d.showMessages(deck);
+        const c = JSON.parse(s.published.find((p) => p.topic === t.acknowledgedConfig)!.payload);
+        expect(c).toMatchObject({ default_entity_id: "event.stream_deck_message_acknowledged", event_types: ["acknowledged"] });
+        // Both stay when the broker sends them back
+        s.published.length = 0;
+        s.receive(t.acknowledgedConfig, "{}");
+        expect(s.published).toEqual([]);
+        s.d.reportAcknowledged(deck, { message: "Hallo", tag: "x" });
+        expect(s.published).toEqual([{ topic: c.state_topic, payload: '{"event_type":"acknowledged","message":"Hallo","tag":"x"}', retain: false }]);
+        expect(s.d.ids(deck, "Tür", [{ entity_id: "event.mine", unique_id: c.unique_id }])).toEqual({ event: "event.stream_deck_tuer", notify: "notify.stream_deck", acknowledged: "event.mine" });
+        s.d.setEnabled(false);
+        expect(s.d.ids(deck, "Tür", [])).toBeUndefined();
+    });
+
     it("the notify entity's messages reach the deck, retained ones don't", () => {
         const s = setup();
         const got: string[][] = [];

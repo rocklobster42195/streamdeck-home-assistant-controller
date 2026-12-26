@@ -1,6 +1,7 @@
 // HAC's messages between the plugin and its property inspectors (shared by both sides). The kit
 // handles "pi-ready", "options" and "options-result" itself.
 import type { SecretName, SecretStates } from "../connections";
+import type { DeckIds } from "../ha-device/decks";
 import type { FoundHa } from "../ha/zeroconf";
 import type { HaState } from "../ha/ha-connection";
 import type { BrokerState } from "../mqtt/broker";
@@ -117,6 +118,8 @@ export type PiPush =
     | { event: "topic-info-result"; requestId: number; info: TopicInfo }
     | { event: "topic-tree-result"; requestId: number; prefix: string; nodes: TreeNode[] }
     | { event: "listen-result"; requestId: number; heard: Heard[] }
+    /** The deck's entities in HA; none while it isn't a device there. */
+    | { event: "deck-ids-result"; requestId: number; ids?: DeckIds }
     | { event: "copied"; ok: boolean }
     | { event: "test-result"; requestId: number; result: TestResult }
     | { event: "devices-result"; requestId: number; items: DeviceItem[]; total: number; matching: number; current?: DeviceItem; sources: { ha: boolean; mqtt: boolean } }

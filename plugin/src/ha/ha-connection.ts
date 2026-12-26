@@ -24,6 +24,7 @@ export type HaRegistry = {
     devices: { id: string; name: string | null; name_by_user: string | null; area_id: string | null; labels?: string[] }[];
     entities: {
         entity_id: string;
+        unique_id?: string;
         device_id: string | null;
         area_id: string | null;
         entity_category: string | null;

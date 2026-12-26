@@ -1,6 +1,6 @@
 // The Stream Decks as devices in Home Assistant, over MQTT Discovery (HA-device grill 2026-10-01),
 // each linked to the bridge device "HA-C auf <PC>": an `event` entity per Event key or dial, and a
-// `notify` entity once the deck has a Message key. A key is known by its name: the same name on two
+// `notify` entity (and one that reports acknowledged messages) once the deck has a Message key. A key is known by its name: the same name on two
 // pages is one entity, a new name a new one. Which keys exist is remembered in the global settings,
 // because Stream Deck only tells of those on the current page; one not seen for a long time is
 // dropped, as are configs on the broker that belong to no known key. Knows nothing of Stream Deck.
@@ -34,7 +34,18 @@ export function deckTopics(nodeId: string, deck: string) {
         event: (s: string) => `ha-c/${nodeId}/${deck}/event/${s}`,
         notifyConfig: `homeassistant/notify/${nodeId}/${deck}/config`,
         message: `ha-c/${nodeId}/${deck}/message`,
+        // "-" never occurs in a key's slug, so no key can take this place
+        acknowledgedConfig: `homeassistant/event/${nodeId}/${deck}-acknowledged/config`,
+        acknowledged: `ha-c/${nodeId}/${deck}/acknowledged`,
     };
+}
+
+/** A deck's entities in HA, for the examples in the settings. */
+export type DeckIds = { event?: string; notify: string; acknowledged: string };
+
+/** "stream_deck", or with the deck's own name "stream_deck_office". */
+function deckSlug(name: string): string {
+    return ["stream_deck", slug(name).replace(/^stream_deck_?/, "")].filter(Boolean).join("_");
 }
 
 export type DeckEntitiesOptions = {
@@ -134,6 +145,27 @@ export class DeckEntities {
         return this.o.broker.publish(deckTopics(info.nodeId, deckKey(deck.id)).event(slug(name)), JSON.stringify({ event_type: type, ...attributes }), { qos: 1 });
     }
 
+    /** A message was acknowledged on the deck. */
+    reportAcknowledged(deck: Deck, message: Record<string, unknown>): boolean {
+        const info = this.o.info();
+        if (!info || !this.active) return false;
+        return this.o.broker.publish(deckTopics(info.nodeId, deckKey(deck.id)).acknowledged, JSON.stringify({ event_type: "acknowledged", ...message }), { qos: 1 });
+    }
+
+    /** The entity ids; HA may have given others than asked for, or the user changed them: `registry` knows. */
+    ids(deck: Deck, name: string, registry: { entity_id: string; unique_id?: string }[]): DeckIds | undefined {
+        const info = this.o.info();
+        if (!info || !this.enabled) return undefined;
+        const unique = `${info.nodeId}_${deckKey(deck.id)}`;
+        const find = (domain: string, uniqueId: string, wanted: string) => registry.find((e) => e.unique_id === uniqueId && e.entity_id.startsWith(`${domain}.`))?.entity_id ?? `${domain}.${wanted}`;
+        const s = slug(name);
+        return {
+            event: s ? find("event", `${unique}_${s}`, `stream_deck_${s}`) : undefined,
+            notify: find("notify", `${unique}_message`, deckSlug(deck.name)),
+            acknowledged: find("event", `${unique}-acknowledged`, `${deckSlug(deck.name)}_message_acknowledged`),
+        };
+    }
+
     private now(): number {
         return (this.o.now ?? Date.now)();
     }
@@ -178,7 +210,7 @@ export class DeckEntities {
         for (const [key, d] of Object.entries(this.decks)) {
             const t = deckTopics(info.nodeId, key);
             for (const s of Object.keys(d.events)) fn(t.eventConfig(s));
-            if (d.notifySeen !== undefined) fn(t.notifyConfig);
+            if (d.notifySeen !== undefined) [t.notifyConfig, t.acknowledgedConfig].forEach(fn);
         }
     }
 
@@ -227,10 +259,10 @@ export class DeckEntities {
         const d = this.decks[key];
         if (!info || d?.notifySeen === undefined || !this.active) return;
         const t = deckTopics(info.nodeId, key);
-        const deckSlug = slug(d.name).replace(/^stream_deck_?/, "");
-        const id = ["stream_deck", deckSlug].filter(Boolean).join("_");
+        const id = deckSlug(d.name);
+        const de = info.language.toLowerCase().startsWith("de");
         const config = {
-            name: info.language.toLowerCase().startsWith("de") ? "Meldung" : "Message",
+            name: de ? "Meldung" : "Message",
             unique_id: `${info.nodeId}_${key}_message`,
             default_entity_id: `notify.${id}`,
             object_id: id,
@@ -240,6 +272,18 @@ export class DeckEntities {
             device: this.device(info, key),
         };
         this.o.broker.publish(t.notifyConfig, JSON.stringify(config), { retain: true, qos: 1 });
+        const acknowledged = {
+            name: de ? "Meldung quittiert" : "Message acknowledged",
+            unique_id: `${info.nodeId}_${key}-acknowledged`,
+            default_entity_id: `event.${id}_message_acknowledged`,
+            object_id: `${id}_message_acknowledged`,
+            icon: "mdi:message-check-outline",
+            event_types: ["acknowledged"],
+            state_topic: t.acknowledged,
+            availability_topic: bridgeTopics(info.nodeId).status,
+            device: this.device(info, key),
+        };
+        this.o.broker.publish(t.acknowledgedConfig, JSON.stringify(acknowledged), { retain: true, qos: 1 });
     }
 }
 

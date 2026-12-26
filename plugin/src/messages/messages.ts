@@ -76,15 +76,17 @@ export class MessageBoard {
         return Number.isFinite(next) ? next : undefined;
     }
 
-    /** A press on the key: the message is done with, on all keys of the deck. */
-    acknowledge(deck: string, id: number): void {
+    /** A press on the key: the message is done with, on all keys of the deck; returns it. */
+    acknowledge(deck: string, id: number): Message | undefined {
         const list = this.decks.get(deck);
-        if (!list?.some((m) => m.id === id)) return;
+        const message = list?.find((m) => m.id === id);
+        if (!list || !message) return undefined;
         this.decks.set(
             deck,
             list.filter((m) => m.id !== id),
         );
         this.changed(deck);
+        return message;
     }
 }
 

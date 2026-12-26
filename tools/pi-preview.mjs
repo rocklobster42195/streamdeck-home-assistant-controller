@@ -67,6 +67,8 @@ const fields = (payload) => {
 const haOnline = { state: "online", address: "192.168.1.20", version: "2026.9.4", entities: 412 };
 const haGlobal = { haUrl: "192.168.1.20", haTokenProtected: "dpapi1:x" };
 const scenarios = {
+    // The deck is a device in Home Assistant
+    device: { global: { ...haGlobal, brokerUrl: "192.168.1.10", haDevice: true }, ha: haOnline, status: { state: "online", address: "192.168.1.10", topics: 8 } },
     online: { global: { ...haGlobal, brokerUrl: "192.168.1.10", brokerUser: "hac" }, ha: haOnline, status: { state: "online", address: "192.168.1.10", topics: Object.keys(topics).length } },
     setup: { global: {}, ha: { state: "unconfigured" }, status: { state: "unconfigured" } },
     denied: { global: { ...haGlobal, brokerUrl: "192.168.1.10", brokerUser: "hac" }, ha: { state: "denied", address: "192.168.1.20", error: "invalid token" }, status: { state: "denied", address: "192.168.1.10" } },
@@ -131,6 +133,10 @@ wss.on("connection", (ws) => {
                     setTimeout(() => toPi({ event: "test-result", requestId: p.requestId, result: { outcome: "no-answer", sent: { topic: "cmnd/plug1/POWER", payload: "OFF" }, reported: "ON" } }), 1200);
                 } else if (p.event === "ha-attributes") {
                     toPi({ event: "ha-attributes-result", requestId: p.requestId, state: "21.4", attributes: [{ name: "humidity", value: "48" }, { name: "battery", value: "91" }] });
+                } else if (p.event === "deck-ids") {
+                    toPi({ event: "deck-ids-result", requestId: p.requestId, ids: { event: "event.stream_deck_schreibtisch", notify: "notify.stream_deck", acknowledged: "event.stream_deck_message_acknowledged" } });
+                } else if (p.event === "copy") {
+                    toPi({ event: "copied", ok: true });
                 } else if (p.event === "ha-entity-list") {
                     toPi({ event: "ha-entity-list-result", requestId: p.requestId, entities: [{ id: "sensor.bad_feuchte", name: "Bad Feuchte" }, { id: "light.flur", name: "Flur Deckenlicht" }] });
                 } else if (p.event === "devices") {

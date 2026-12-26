@@ -3,7 +3,7 @@
 import streamDeck from "@elgato/streamdeck";
 import { OptimisticStore } from "@rocklobster42195/streamdeck-kit";
 import { ha } from "../ha/connection";
-import { haSwitchService, haSwitchState } from "../ha/entities";
+import { haMoving, haSwitchService, haSwitchState, movesSlowly } from "../ha/entities";
 import type { SwitchState } from "../mqtt/switch-state";
 
 const CONFIRM_MS = 3000;
@@ -18,6 +18,12 @@ export class HaToggle {
     /** The state to show: HA's, or the one just asked for while it is unconfirmed. */
     state(id: string, entityId: string): SwitchState {
         return this.optimistic.apply(id, { state: haSwitchState(ha.entities[entityId]) }).state;
+    }
+
+    /** A lock or cover on its way: HA says so, or it was just asked to and hasn't answered yet. */
+    moving(id: string, entityId: string): boolean {
+        const e = ha.entities[entityId];
+        return haMoving(e) || (movesSlowly(entityId) && this.state(id, entityId) !== haSwitchState(e));
     }
 
     /** Switch to the other state; false when the entity can't be switched. */

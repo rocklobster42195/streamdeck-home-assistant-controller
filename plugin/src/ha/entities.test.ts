@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { HassEntity } from "home-assistant-js-websocket";
 import { sourceOf } from "../source";
-import { haFits, haIcon, haName, haSwitchService, haAttributes, haRead, haOptions, haSelectService, haSwitchState, haTriggerService, isUnavailable, opensUp } from "./entities";
+import { haFits, haIcon, haName, haSwitchService, haAttributes, haRead, haOptions, haSelectService, haMoving, haSwitchState, haTriggerService, isUnavailable, opensUp } from "./entities";
 
 const entity = (entity_id: string, state: string, attributes: Record<string, unknown> = {}): HassEntity => ({ entity_id, state, attributes, last_changed: "", last_updated: "", context: { id: "", user_id: null, parent_id: null } });
 
@@ -26,6 +26,9 @@ describe("HA entities on keys", () => {
         expect(haSwitchState(entity("lock.door", "unlocking"))).toBe("off");
         expect(haSwitchState(entity("cover.garage", "opening"))).toBe("on");
         expect(haSwitchState(entity("cover.garage", "closing"))).toBe("off");
+        expect(haMoving(entity("lock.door", "locking"))).toBe(true);
+        expect(haMoving(entity("lock.door", "locked"))).toBe(false);
+        expect(haMoving(entity("light.desk", "on"))).toBe(false);
         expect(haSwitchState(entity("cover.garage", "open"))).toBe("on");
         expect(haSwitchState(entity("cover.garage", "closed"))).toBe("off");
         expect(haSwitchState(entity("light.desk", "unavailable"))).toBe("unknown");

@@ -18,6 +18,8 @@ export type SwitchKeyView = {
     /** Colour while off; without one the key is grey. */
     colorOff?: string;
     label?: string;
+    /** On its way there (a lock's motor runs): the icon's opacity right now, see pulseAt(). */
+    pulse?: number;
     /** Value line with its unit, e.g. "42 W". */
     value?: string;
     /** Names in the key's colour instead of white (an option in the settings window). */
@@ -25,6 +27,12 @@ export type SwitchKeyView = {
 };
 
 const OFF_INK = KEY_TIERS.off;
+const PULSE_MS = 1200;
+
+/** The icon's opacity `ms` after the movement began: from full down to a third and back, over and over. */
+export function pulseAt(ms: number): number {
+    return Math.round((0.675 + 0.325 * Math.cos((2 * Math.PI * ms) / PULSE_MS)) * 100) / 100;
+}
 
 export function renderSwitchKey(v: SwitchKeyView): string {
     // The state's colour; none: grey (off without a colour, unknown, offline)
@@ -39,13 +47,13 @@ export function renderSwitchKey(v: SwitchKeyView): string {
     if (color) parts.push(keyActivePlate(color));
     if (label && value) {
         // Two lines: a smaller icon, the name and the value under it
-        parts.push(keyIcon(path, KEY_ICON.twoLines, ink));
+        parts.push(keyIcon(path, KEY_ICON.twoLines, ink, v.pulse));
         parts.push(keyCaption(label, text, { y: 98, max: 20, min: 13 }));
         parts.push(keyCaption(value, text, { y: 128, max: 24, min: 14 }));
     } else if (label || value) {
         const l = keyLabel((label || value)!, text);
-        parts.push(keyIcon(path, l.place, ink), l.svg);
-    } else parts.push(keyIcon(path, KEY_ICON.full, ink));
+        parts.push(keyIcon(path, l.place, ink, v.pulse), l.svg);
+    } else parts.push(keyIcon(path, KEY_ICON.full, ink, v.pulse));
     if (v.state === "unknown" && !v.offline) parts.push(icon(mdiHelpCircleOutline, SIZE - 42, 8, 32, "#c8c8cc"));
     if (v.offline) parts.push(keyOfflineBadge());
     if (color) parts.push(keyActiveFrame(color));

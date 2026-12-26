@@ -93,6 +93,16 @@ export function haSwitchState(e: HassEntity | undefined): SwitchState {
     return MOVING[d]?.[e.state] ?? "unknown";
 }
 
+/** Whether a lock or cover is on its way ("locking", "opening", …). */
+export function haMoving(e: HassEntity | undefined): boolean {
+    return !!e && MOVING[domainOf(e.entity_id)]?.[e.state] !== undefined;
+}
+
+/** Whether entities of this kind take a while to get there (locks and covers). */
+export function movesSlowly(entityId: string): boolean {
+    return domainOf(entityId) in MOVING;
+}
+
 /** The service that switches the entity on or off; undefined for domains HA-C can't switch. */
 export function haSwitchService(entityId: string, turnOn: boolean): { domain: string; service: string } | undefined {
     const domain = domainOf(entityId);

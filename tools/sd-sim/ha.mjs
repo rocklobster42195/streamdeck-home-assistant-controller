@@ -44,6 +44,7 @@ wss.on("connection", (ws) => {
             const result = msg.type === "get_config" ? { unit_system: { temperature: "°F" } } : msg.type.endsWith("/list") ? [] : msg.type.startsWith("frontend/") ? { resources: {} } : null;
             if (msg.type === "call_service") calls.push(`${msg.domain}.${msg.service} ${msg.target?.entity_id}`);
             send({ id: msg.id, type: "result", success: true, result });
+            if (msg.type === "subscribe_entities") ws.events = msg.id;
             if (msg.type === "subscribe_entities") send({ id: msg.id, type: "event", event: { a: Object.fromEntries(Object.entries(entities).map(([id, e]) => [id, { ...e, c: "x", lc: 1, lu: 1 }])) } });
         }
     });
@@ -82,6 +83,24 @@ try {
     const strip = decodeURIComponent(sim.state.slots.get(k.bath).feedback["full-canvas"] ?? "");
     const text = strip.includes("base64,") ? Buffer.from(strip.split("base64,")[1], "base64").toString() : strip;
     check("the thermostat shows HA's unit", text.includes("°F") && !text.includes("°C"));
+
+    // The door locks slowly: the icon pulses until it is locked, without a question mark
+    const frames = new Set();
+    const image = () => sim.state.slots.get(k.back).image;
+    const setState = (s) => wss.clients.forEach((c) => c.events && c.send(JSON.stringify({ id: c.events, type: "event", event: { c: { "lock.back": { "+": { s } } } } })));
+    sim.press(k.back);
+    await sim.sleep(200);
+    setState("locking");
+    for (let i = 0; i < 40; i++) {
+        await sim.sleep(100);
+        frames.add(image());
+    }
+    check("the icon pulses while the lock moves", frames.size > 5, `${frames.size} pictures`);
+    setState("locked");
+    await sim.sleep(300);
+    const still = image();
+    await sim.sleep(600);
+    check("and stands still once it is locked", image() === still && !frames.has(undefined));
 
     if (process.platform === "win32") {
         const g = () => sim.state.globalSettings;

@@ -4,7 +4,7 @@
 // whose colour ranges can colour the icon while on.
 import streamDeck, { action } from "@elgato/streamdeck";
 import type { JsonObject } from "@elgato/utils";
-import { zoneColor } from "@rocklobster42195/streamdeck-kit";
+import { FrameTicker, zoneColor } from "@rocklobster42195/streamdeck-kit";
 import { mdiPath } from "@rocklobster42195/streamdeck-kit/mdi";
 import { mdiLightbulbOnOutline, mdiLightbulbOutline, mdiToggleSwitchOffOutline } from "@mdi/js";
 import { ha } from "../ha/connection";
@@ -14,7 +14,7 @@ import type { SwitchTopics } from "../mqtt/switch-state";
 import { shownValue, zonesOf } from "../mqtt/value-state";
 import { ACCENT } from "../render/svg";
 import { renderArmedKey } from "../render/armed-key";
-import { renderKeyHint, renderSwitchKey } from "../render/switch-key";
+import { pulseAt, renderKeyHint, renderSwitchKey } from "../render/switch-key";
 import { optionalLine } from "../ha/lines";
 import { Armed } from "./armed";
 import { HaToggle } from "./ha-toggle";
@@ -48,12 +48,18 @@ export type SwitchKeySettings = TopicKeySettings &
         valueThresholds?: JsonObject[];
     };
 
+/** A device that says "opening" for longer than this is stuck saying so: the icon stands still again. */
+const MAX_MOVING_MS = 90_000;
+
 @action({ UUID: "de.boriskemper.ha-controller.switch" })
 export class SwitchKey extends TopicKey<SwitchKeySettings> {
     private readonly toggle = new Toggle((id) => this.redraw(id));
     private readonly haToggle = new HaToggle((id) => this.redraw(id));
 
     private readonly armed = new Armed((id) => this.redraw(id));
+    /** Keys whose lock or cover is moving, since when; their icon pulses. */
+    private readonly movingSince = new Map<string, number>();
+    private readonly ticker = new FrameTicker(100);
 
     protected override readonly haCapable = true;
 
@@ -87,6 +93,29 @@ export class SwitchKey extends TopicKey<SwitchKeySettings> {
         return { ...shownValue(this.payload(s.valueTopic), s.valueField, s.valueDecimals), unit: s.valueUnit?.trim() };
     }
 
+    /** How long the key's lock or cover has been moving; undefined while it stands still. */
+    private movingFor(inst: KeyInstance<SwitchKeySettings>): number | undefined {
+        const id = inst.settings.entityId;
+        if (this.source(inst) !== "ha" || !id || this.isOffline(inst) || !this.haToggle.moving(inst.id, id)) {
+            this.movingSince.delete(inst.id);
+            return undefined;
+        }
+        const now = Date.now();
+        const since = this.movingSince.get(inst.id) ?? now;
+        this.movingSince.set(inst.id, since);
+        return now - since < MAX_MOVING_MS ? now - since : undefined;
+    }
+
+    protected override render(inst: KeyInstance<SwitchKeySettings>): void {
+        super.render(inst);
+        if (this.movingFor(inst) === undefined) return;
+        // Frames until it stands still; the last one draws the icon in full again
+        this.ticker.run(inst.id, () => {
+            super.render(inst);
+            return this.movingFor(inst) !== undefined;
+        });
+    }
+
     /** Whether this press should be confirmed by a second one. */
     private asks(inst: KeyInstance<SwitchKeySettings>): boolean {
         const s = inst.settings;
@@ -113,6 +142,8 @@ export class SwitchKey extends TopicKey<SwitchKeySettings> {
     }
 
     protected override disappeared(inst: KeyInstance<SwitchKeySettings>): void {
+        this.ticker.stop(inst.id);
+        this.movingSince.delete(inst.id);
         this.armed.forget(inst.id);
         this.toggle.forget(inst.id);
         this.haToggle.forget(inst.id);
@@ -138,8 +169,10 @@ export class SwitchKey extends TopicKey<SwitchKeySettings> {
         const iconOn = mdiPath(s.iconOn) ?? haOn ?? mdiLightbulbOnOutline;
         const iconOff = mdiPath(s.iconOff) ?? mdiPath(s.iconOn) ?? haOff ?? mdiLightbulbOutline;
         if (this.armed.has(inst.id)) return renderArmedKey(state === "on" ? iconOn : iconOff, colorOn, t("key.press_again"));
+        const moving = this.movingFor(inst);
         return renderSwitchKey({
             state,
+            pulse: moving === undefined ? undefined : pulseAt(moving),
             offline: this.isOffline(inst),
             iconOn,
             iconOff,

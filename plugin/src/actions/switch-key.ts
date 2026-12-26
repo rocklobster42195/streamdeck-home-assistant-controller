@@ -8,13 +8,15 @@ import { zoneColor } from "@rocklobster42195/streamdeck-kit";
 import { mdiPath } from "@rocklobster42195/streamdeck-kit/mdi";
 import { mdiLightbulbOnOutline, mdiLightbulbOutline, mdiToggleSwitchOffOutline } from "@mdi/js";
 import { ha } from "../ha/connection";
-import { haName, haOnOffStates } from "../ha/entities";
+import { haName, haOnOffStates, opensUp } from "../ha/entities";
 import { haIconPath } from "../ha/icons";
 import type { SwitchTopics } from "../mqtt/switch-state";
 import { shownValue, zonesOf } from "../mqtt/value-state";
 import { ACCENT } from "../render/svg";
+import { renderArmedKey } from "../render/armed-key";
 import { renderKeyHint, renderSwitchKey } from "../render/switch-key";
 import { optionalLine } from "../ha/lines";
+import { Armed } from "./armed";
 import { HaToggle } from "./ha-toggle";
 import { Toggle } from "./toggle";
 import { TopicKey, type KeyInstance, type TopicKeySettings } from "./topic-key";
@@ -27,6 +29,8 @@ export type SwitchKeySettings = TopicKeySettings &
         iconOn?: string;
         iconOff?: string;
         colorOn?: string;
+        /** Ask for a second press: before unlocking or opening a gate ("auto", the default), always or never. */
+        askFirst?: "auto" | "always" | "never";
         label?: string;
         /** The name in the key's colour instead of white. */
         colorCaption?: boolean;
@@ -46,6 +50,8 @@ export type SwitchKeySettings = TopicKeySettings &
 export class SwitchKey extends TopicKey<SwitchKeySettings> {
     private readonly toggle = new Toggle((id) => this.redraw(id));
     private readonly haToggle = new HaToggle((id) => this.redraw(id));
+
+    private readonly armed = new Armed((id) => this.redraw(id));
 
     protected override readonly haCapable = true;
 
@@ -79,8 +85,19 @@ export class SwitchKey extends TopicKey<SwitchKeySettings> {
         return { ...shownValue(this.payload(s.valueTopic), s.valueField, s.valueDecimals), unit: s.valueUnit?.trim() };
     }
 
-    protected override press(inst: KeyInstance<SwitchKeySettings>): void {
+    /** Whether this press should be confirmed by a second one. */
+    private asks(inst: KeyInstance<SwitchKeySettings>): boolean {
         const s = inst.settings;
+        if (s.askFirst === "always" || s.askFirst === "never") return s.askFirst === "always";
+        if (this.source(inst) !== "ha" || !s.entityId) return false;
+        return opensUp(s.entityId, this.entity(inst), this.haToggle.state(inst.id, s.entityId) !== "on");
+    }
+
+    protected override press(inst: KeyInstance<SwitchKeySettings>, inMulti: boolean): void {
+        const s = inst.settings;
+        if (!inMulti && this.asks(inst) && !this.armed.confirm(inst.id)) return this.render(inst);
+        // The door may have been opened meanwhile, so that this press no longer needs asking
+        this.armed.forget(inst.id);
         if (this.source(inst) === "ha") {
             if (!s.entityId || !this.haToggle.press(inst.id, s.entityId)) this.feedback(inst, "alert");
             this.render(inst);
@@ -94,6 +111,7 @@ export class SwitchKey extends TopicKey<SwitchKeySettings> {
     }
 
     protected override disappeared(inst: KeyInstance<SwitchKeySettings>): void {
+        this.armed.forget(inst.id);
         this.toggle.forget(inst.id);
         this.haToggle.forget(inst.id);
     }
@@ -114,11 +132,15 @@ export class SwitchKey extends TopicKey<SwitchKeySettings> {
         const states = fromHa ? haOnOffStates(s.entityId ?? "") : undefined;
         const haOn = fromHa ? haIconPath(e, ["light"], states?.on) : undefined;
         const haOff = fromHa ? haIconPath(e, ["light"], states?.off) : undefined;
+        const state = fromHa ? this.haToggle.state(inst.id, s.entityId!) : this.toggle.state(inst.id, s);
+        const iconOn = mdiPath(s.iconOn) ?? haOn ?? mdiLightbulbOnOutline;
+        const iconOff = mdiPath(s.iconOff) ?? mdiPath(s.iconOn) ?? haOff ?? mdiLightbulbOutline;
+        if (this.armed.has(inst.id)) return renderArmedKey(state === "on" ? iconOn : iconOff, colorOn, t("key.press_again"));
         return renderSwitchKey({
-            state: fromHa ? this.haToggle.state(inst.id, s.entityId!) : this.toggle.state(inst.id, s),
+            state,
             offline: this.isOffline(inst),
-            iconOn: mdiPath(s.iconOn) ?? haOn ?? mdiLightbulbOnOutline,
-            iconOff: mdiPath(s.iconOff) ?? mdiPath(s.iconOn) ?? haOff ?? mdiLightbulbOutline,
+            iconOn,
+            iconOff,
             colorOn,
             label: this.label(inst, fromHa ? haName(e) : undefined),
             value: value ? `${value.text ?? "–"}${value.unit ? ` ${value.unit}` : ""}` : undefined,

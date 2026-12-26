@@ -1,7 +1,8 @@
 // The Trigger key (formerly Publish): its icon in its colour and the name below. Armed (waiting for the confirming
 // second press): filled with the colour and "Press again". Offline: dimmed with a cloud badge.
 import { KEY_ICON, KEY_TIERS, keyIcon, keyLabel, keyOfflineBadge } from "@rocklobster42195/streamdeck-kit";
-import { BG, icon, lines, SIZE, svgUri } from "./svg";
+import { renderArmedKey } from "./armed-key";
+import { BG, SIZE, svgUri } from "./svg";
 
 export type PublishKeyView = {
     icon: string;
@@ -16,13 +17,9 @@ export type PublishKeyView = {
 };
 
 export function renderPublishKey(v: PublishKeyView): string {
+    if (v.armed) return renderArmedKey(v.icon, v.color, v.armedText);
     const label = v.label?.trim();
-    const parts = [`<rect width="${SIZE}" height="${SIZE}" fill="${v.armed ? v.color : BG}"/>`];
-    if (v.armed) {
-        parts.push(icon(v.icon, 44, 14, 56, "#111111"));
-        parts.push(...lines(v.armedText, 98, 17, "#111111", 2, 700));
-        return svgUri(parts);
-    }
+    const parts = [`<rect width="${SIZE}" height="${SIZE}" fill="${BG}"/>`];
     // The family's look (the kit's key style): the icon large, the name as a bold caption under it
     const ink = v.offline ? KEY_TIERS.unavailable : v.color;
     if (label) {

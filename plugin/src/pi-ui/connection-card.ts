@@ -13,7 +13,7 @@ type Settings = Record<string, unknown>;
 const DOT: Record<State, string> = { online: "ok", connecting: "warn", offline: "error", denied: "error", invalid: "error", unconfigured: "" };
 
 const filled = (v: unknown): boolean => typeof v === "string" && v.trim() !== "";
-const haConfigured = (g: Settings): boolean => filled(g.haUrl) || filled(g.haToken);
+const haConfigured = (g: Settings): boolean => filled(g.haUrl) || filled(g.haToken) || filled(g.haTokenProtected);
 const brokerConfigured = (g: Settings): boolean => filled(g.brokerUrl);
 
 abstract class SourceCard<S extends { state: State; address?: string; error?: string }> extends HTMLElement {
@@ -117,12 +117,12 @@ export class HacHaCard extends SourceCard<HaStatus> {
                 <button type="button" class="pi-button hac-ha-find">${escapeHtml(t("pi.ha_find"))}</button>
                 <div class="hac-ha-found"></div>
             </div>
-            <pi-field setting="haToken" global type="password" label="pi.ha_token" hint="pi.ha_token_hint"></pi-field>
+            <hac-secret name="haToken" label="pi.ha_token" hint="pi.ha_token_hint"></hac-secret>
             <details class="hac-proxy">
                 <summary class="pi-hint">${escapeHtml(t("pi.proxy"))}</summary>
                 <pi-field setting="proxyUrl" global label="pi.proxy_address" placeholder="pi.proxy_placeholder" hint="pi.proxy_hint"></pi-field>
                 <pi-field setting="proxyUser" global label="pi.proxy_user" placeholder="pi.proxy_user_placeholder"></pi-field>
-                <hac-proxy-password></hac-proxy-password>
+                <hac-secret name="proxyPassword" label="pi.proxy_password"></hac-secret>
             </details>`;
     }
 
@@ -187,7 +187,7 @@ export class HacConnectionCard extends SourceCard<ConnectionStatus> {
         return `
             <pi-field setting="brokerUrl" global label="pi.broker_address" placeholder="pi.broker_address_placeholder" hint="pi.broker_address_hint"></pi-field>
             <pi-field setting="brokerUser" global label="pi.broker_user"></pi-field>
-            <pi-field setting="brokerPassword" global type="password" label="pi.broker_password"></pi-field>
+            <hac-secret name="brokerPassword" label="pi.broker_password"></hac-secret>
             <pi-toggle setting="allowSelfSigned" global label="pi.allow_self_signed" hint="pi.allow_self_signed_hint"></pi-toggle>`;
     }
 

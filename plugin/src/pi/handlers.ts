@@ -8,7 +8,7 @@ import { registerDiagnostics, piBridge, type PiPushMessage } from "@rocklobster4
 import { mdiOptions } from "@rocklobster42195/streamdeck-kit/mdi";
 import { playerOptions } from "@rocklobster42195/streamdeck-kit";
 import { hacPlayers } from "../bus/hac-players";
-import { proxyPasswordState, reconnectBroker, reconnectHa, setProxyPassword } from "../connections";
+import { reconnectBroker, reconnectHa, SECRETS, secretStates, setSecret, type SecretName } from "../connections";
 import { ha } from "../ha/connection";
 import { haAttributes, haName } from "../ha/entities";
 import { shortHaAddress } from "../ha/url";
@@ -41,8 +41,9 @@ export function initPiBridge(): void {
     });
     piBridge.handle("reconnect", () => reconnectBroker());
     piBridge.handle("ha-reconnect", () => reconnectHa());
-    piBridge.handle("proxy-password", async (msg) => {
-        await setProxyPassword(String(msg.value ?? ""));
+    piBridge.handle("secret", async (msg) => {
+        if (!SECRETS.includes(msg.name as SecretName)) return;
+        await setSecret(msg.name as SecretName, String(msg.value ?? ""));
         piBridge.schedulePush();
     });
     piBridge.handle("ha-attributes", async (msg) => {
@@ -71,7 +72,7 @@ export function initPiBridge(): void {
     initExplore();
     initHaDiscovery();
     initDevicePicker();
-    piBridge.addPusher(() => [json({ event: "ha-status", status: haStatus() }), json({ event: "status", status: status() }), json({ event: "proxy-password-state", ...proxyPasswordState() })]);
+    piBridge.addPusher(() => [json({ event: "ha-status", status: haStatus() }), json({ event: "status", status: status() }), json({ event: "secrets", secrets: secretStates() })]);
     broker.onState(() => piBridge.schedulePush());
     ha.onState(() => piBridge.schedulePush());
 

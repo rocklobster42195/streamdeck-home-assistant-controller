@@ -4,6 +4,21 @@ All notable changes to the Home Assistant Controller are documented here.
 
 ## [Unreleased]
 
+### Added
+- **Switch key: "Ask first".** The first press shows "Press again" for 3 seconds, only a second press switches. **Automatic (the default) asks before a lock is unlocked or a garage door or gate is opened** (device class `garage` or `gate` in Home Assistant); locking and closing act at once. "Always" and "Never" are in the settings window. **Keys for locks and gates you already have need two presses to open after this update.**
+
+### Changed
+- **The Home Assistant token and the MQTT password are stored encrypted on Windows**, as the proxy password already was (DPAPI, only readable by your account on this PC). What is saved is converted at the first start. On another PC or account, enter them again. Where encryption isn't possible they stay plain text, and the field says so.
+- Kit 0.1.0-alpha.44.
+
+### Fixed
+- **MQTT: a key showed the old state after a page change** when the device was switched meanwhile and the broker keeps no state (zigbee2mqtt's default), and the next press then did nothing. Such a state is now dropped when the key comes back or the broker reconnects, and a zigbee2mqtt device is asked for its state.
+- **Cover Light: a lamp that wasn't reachable when the key went on is no longer switched off when it goes off**, and a lamp taken out of the list while the key is on goes back to how it was.
+- **Slider dial: covers without a position and fans without speeds are no longer offered**; an existing dial still switches them with a push. When Home Assistant refuses a value, the dial shows an alert and goes back.
+- **Slider dial: thermostats show °F** when Home Assistant is set to it.
+- **Icons, state texts and areas from Home Assistant are read again after a reconnect**, no longer only when the plugin starts.
+- "Ask before sending" (Trigger key) no longer blocks the key in a multi action, where nobody can press twice.
+
 ## [0.1.2-alpha.1] — 2026-10-25
 
 ### Fixed

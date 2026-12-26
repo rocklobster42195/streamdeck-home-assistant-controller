@@ -70,8 +70,10 @@ export class HaConnection {
     /** HA's version, once connected ("2026.9.4"). */
     version: string | undefined;
     entities: HassEntities = {};
+    /** The unit HA is set to for temperatures; a thermostat doesn't report one itself. */
+    temperatureUnit = "°C";
     private registryCache: { at: number; value: Promise<HaRegistry> } | undefined;
-    /** HA's icon tables and the registry entries they need, loaded once per connection. */
+    /** HA's icon tables and the registry entries they need, loaded on every connect. */
     private icons: { component: ComponentIcons; entity: EntityIcons; entries: Map<string, IconEntry> } | undefined;
     /** HA's texts for states in `language` ("Bewölkt" for cloudy), loaded with the icons. */
     private texts: StateTexts = {};
@@ -104,6 +106,21 @@ export class HaConnection {
         if (!this.address) return this.setState("invalid");
         if (!config.token?.trim()) return this.setState("unconfigured");
         void this.connect(this.address, config.token.trim(), ++this.attempt, MIN_RETRY_MS);
+    }
+
+    /** The settings are being read (the token decrypted): connecting, not "not set up". */
+    waiting(): void {
+        if (this.state !== "unconfigured") return;
+        this.configKey = "";
+        this.setState("connecting");
+    }
+
+    /** The saved token can't be read: like a refused one, it has to be entered again. */
+    refuse(reason: string): void {
+        this.close();
+        this.configKey = "";
+        this.lastError = reason;
+        this.setState("denied");
     }
 
     /** Stop and forget the connection (plugin shutdown, tests). */
@@ -205,7 +222,6 @@ export class HaConnection {
         return () => this.stateListeners.delete(fn);
     }
 
-    /** Called with all entities whenever one of them changes. */
     /**
      * The icon HA's own frontend shows for the entity ("mdi:weather-cloudy"), for its state or the
      * given one; undefined until the icon tables have loaded.
@@ -236,6 +252,19 @@ export class HaConnection {
         return () => this.iconListeners.delete(fn);
     }
 
+    /** HA's unit system (°C or °F); keys redraw when it isn't the one assumed. */
+    private async loadUnits(conn: Connection, attempt: number): Promise<void> {
+        try {
+            const config = await conn.sendMessagePromise<{ unit_system?: { temperature?: string } } | null>({ type: "get_config" });
+            const unit = config?.unit_system?.temperature;
+            if (attempt !== this.attempt || !unit || unit === this.temperatureUnit) return;
+            this.temperatureUnit = unit;
+            for (const fn of this.iconListeners) fn();
+        } catch (e) {
+            this.log.warn(`[ha] units: ${JSON.stringify(e)}`);
+        }
+    }
+
     /** Read HA's icon tables (per domain, and per integration the entities come from) and its state texts. */
     private async loadIcons(conn: Connection, attempt: number): Promise<void> {
         type Icons<T> = { resources: T };
@@ -264,6 +293,7 @@ export class HaConnection {
         }
     }
 
+    /** Called with all entities whenever one of them changes. */
     onEntities(fn: (entities: HassEntities) => void): () => void {
         this.entityListeners.add(fn);
         return () => this.entityListeners.delete(fn);
@@ -294,6 +324,10 @@ export class HaConnection {
         conn.addEventListener("ready", () => {
             this.lastError = undefined;
             this.setState("online");
+            // HA may have been restarted or updated meanwhile: names of areas, icons and texts again
+            this.registryCache = undefined;
+            void this.loadUnits(conn, attempt);
+            void this.loadIcons(conn, attempt);
         });
         conn.addEventListener("disconnected", () => this.setState("offline"));
         conn.addEventListener("reconnect-error", (_c, err) => {
@@ -310,6 +344,7 @@ export class HaConnection {
         this.log.info(`[ha] connected to ${address.url}${this.proxied ? " via proxy" : ""} (Home Assistant ${conn.haVersion})`);
         this.setState("online");
         // Only now: the icons need the registry, which is read through the online connection
+        void this.loadUnits(conn, attempt);
         void this.loadIcons(conn, attempt);
     }
 

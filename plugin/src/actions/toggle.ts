@@ -18,6 +18,14 @@ broker.onState(() => {
     if (broker.state !== "online") asked.clear();
 });
 
+/** Topics whose value was dropped: the broker keeps none, so the device can be asked at once. */
+const dropped = new Set<string>();
+broker.onDrop((topic) => {
+    dropped.add(topic);
+    // The device may be asked again (its request topic is "<state topic>/get")
+    asked.delete(`${topic}/get`);
+});
+
 /** Ask a zigbee2mqtt device once for its state when nothing is known about it. */
 function askState(s: SwitchTopics): void {
     const req = stateRequest(s.stateTopic, s.commandTopic);
@@ -27,7 +35,7 @@ function askState(s: SwitchTopics): void {
         if (broker.state !== "online" || payloadOf(s.stateTopic) !== undefined) return;
         broker.publish(req.topic, req.payload);
         streamDeck.logger.info(`[toggle] ${req.topic} ← ${req.payload}`);
-    }, ASK_DELAY_MS);
+    }, dropped.has(s.stateTopic?.trim() ?? "") ? 0 : ASK_DELAY_MS);
 }
 
 export class Toggle {

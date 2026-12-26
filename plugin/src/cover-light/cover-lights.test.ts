@@ -120,4 +120,46 @@ describe("CoverLights", () => {
         s.lights.show("E", {});
         await expect(s.lights.press("E")).rejects.toThrow();
     });
+    it("leaves a lamp alone that wasn't reachable when the key went on", async () => {
+        vi.useFakeTimers();
+        const s = setup({ "light.a": "unavailable", "light.b": "on" });
+        s.play({ color: "#3a8dde" });
+        s.lights.show("k", settings);
+        await s.lights.press("k");
+        await vi.advanceTimersByTimeAsync(10);
+        s.calls.length = 0;
+        await s.lights.press("k");
+        expect(s.calls.map((c) => c[2].entity_id)).toEqual(["light.b"]);
+    });
+
+    it("remembers a lamp that becomes reachable later before it recolours it", async () => {
+        vi.useFakeTimers();
+        const s = setup({ "light.a": "unavailable", "light.b": "on" });
+        s.play({ color: "#3a8dde" });
+        s.lights.show("k", settings);
+        await s.lights.press("k");
+        await vi.advanceTimersByTimeAsync(10);
+        s.ha.entities["light.a"] = { entity_id: "light.a", state: "on", attributes: { brightness: 90 } as never };
+        s.play({ color: "#dd2222" });
+        await vi.advanceTimersByTimeAsync(5000);
+        s.calls.length = 0;
+        await s.lights.press("k");
+        expect(s.calls).toContainEqual(["light", "turn_on", { entity_id: "light.a", transition: 3, brightness: 90 }]);
+    });
+
+    it("puts a lamp back at once that is taken out of the list, and can go off without lamps", async () => {
+        vi.useFakeTimers();
+        const s = setup({ "light.a": "off", "light.b": "on" });
+        s.play({ color: "#3a8dde" });
+        s.lights.show("k", settings);
+        await s.lights.press("k");
+        await vi.advanceTimersByTimeAsync(10);
+        s.calls.length = 0;
+        s.lights.show("k", { ...s.saved.at(-1)!, lamps: ["light.b"] });
+        expect(s.calls).toEqual([["light", "turn_off", { entity_id: "light.a", transition: 3 }]]);
+        expect(Object.keys(s.saved.at(-1)!.snapshot!)).toEqual(["light.b"]);
+        s.lights.show("k", { ...s.saved.at(-1)!, lamps: [] });
+        await s.lights.press("k");
+        expect(s.saved.at(-1)!.active).toBe(false);
+    });
 });

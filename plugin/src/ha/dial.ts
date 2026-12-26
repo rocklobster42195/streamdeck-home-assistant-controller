@@ -4,7 +4,7 @@
 // setpoint, shows the room temperature and steps through its modes on a push (auto → heat → off);
 // number and input_number entities use HA's own range.
 import type { HassEntity } from "home-assistant-js-websocket";
-import { domainOf } from "./entities";
+import { domainOf, settable } from "./entities";
 
 export { dimmable } from "./entities";
 
@@ -17,6 +17,8 @@ export type HaDial = {
     max: number;
     step: number;
     unit?: string;
+    /** The entity can't be turned (a gate that only opens and closes); a push still works. */
+    fixed?: boolean;
     /** Push switches the entity on and off (lights, fans, covers). */
     toggles: boolean;
     /** Push steps through these modes instead (a thermostat's hvac_modes: auto → heat → off). */
@@ -64,6 +66,7 @@ export function haDial(e: HassEntity | undefined): HaDial | undefined {
                 min: 0,
                 max: 100,
                 step: num(a.percentage_step) ?? 10,
+                fixed: !settable(e),
                 unit: "%",
                 toggles: true,
                 set: (v) => ({ domain, service: "set_percentage", data: { percentage: Math.round(v) } }),
@@ -71,6 +74,7 @@ export function haDial(e: HassEntity | undefined): HaDial | undefined {
         case "cover":
             return {
                 value: num(a.current_position),
+                fixed: !settable(e),
                 min: 0,
                 max: 100,
                 step: 5,

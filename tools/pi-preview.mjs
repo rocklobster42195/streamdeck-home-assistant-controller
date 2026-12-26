@@ -65,7 +65,7 @@ const fields = (payload) => {
 };
 
 const haOnline = { state: "online", address: "192.168.1.20", version: "2026.9.4", entities: 412 };
-const haGlobal = { haUrl: "192.168.1.20", haToken: "token" };
+const haGlobal = { haUrl: "192.168.1.20", haTokenProtected: "dpapi1:x" };
 const scenarios = {
     online: { global: { ...haGlobal, brokerUrl: "192.168.1.10", brokerUser: "hac" }, ha: haOnline, status: { state: "online", address: "192.168.1.10", topics: Object.keys(topics).length } },
     setup: { global: {}, ha: { state: "unconfigured" }, status: { state: "unconfigured" } },
@@ -95,6 +95,8 @@ wss.on("connection", (ws) => {
                 if (p.event === "pi-ready") {
                     toPi({ event: "ha-status", status: scenario.ha });
                     toPi({ event: "status", status: scenario.status });
+                    const saved = (set) => ({ set: !!set, encrypted: !!set });
+                    toPi({ event: "secrets", secrets: { haToken: saved(scenario.global.haTokenProtected), brokerPassword: saved(scenario.global.brokerUser), proxyPassword: saved(false) } });
                     // The Slider's Panorama section: a row with dials of three plugins
                     toPi({ event: "panorama-row", device: "deck", effect: "particles", settings: { savedSpeed: 2 }, effects: PANORAMA_EFFECTS, dials: [
                         { column: 0, plugin: "MA-C", label: "Living Room", member: true, self: false },

@@ -2,7 +2,7 @@
 import { createServer, type Server } from "node:net";
 import { Aedes } from "aedes";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { Broker, newClientId } from "./broker";
+import { Broker, matchesFilter, newClientId } from "./broker";
 
 let aedes: Aedes;
 let server: Server;
@@ -93,5 +93,63 @@ describe("Broker", () => {
         expect(b.state).toBe("unconfigured");
         b.configure({ url: "http://nope", clientId: "x" });
         expect(b.state).toBe("invalid");
+    });
+    it("matches topic filters", () => {
+        expect(matchesFilter("a/b", "a/b")).toBe(true);
+        expect(matchesFilter("a/+/c", "a/b/c")).toBe(true);
+        expect(matchesFilter("a/+", "a/b/c")).toBe(false);
+        expect(matchesFilter("a/#", "a")).toBe(true);
+        expect(matchesFilter("a/#", "a/b/c")).toBe(true);
+        expect(matchesFilter("a/b/c", "a/b")).toBe(false);
+        expect(matchesFilter("#", "x/y")).toBe(true);
+        expect(matchesFilter("#", "$SYS/broker")).toBe(false);
+    });
+
+    describe("values nobody listened to for a while", () => {
+        const send = (topic: string, payload: string, retain: boolean) => new Promise<void>((r) => aedes.publish({ cmd: "publish", topic, payload: Buffer.from(payload), qos: 0, retain, dup: false }, () => r()));
+
+        it("drops one the broker doesn't keep, and gets the new one of a retained topic", async () => {
+            const b = new Broker(quiet);
+            const dropped: string[] = [];
+            b.onDrop((t) => dropped.push(t));
+            b.subscribe("hac/test/plain", "k");
+            b.subscribe("hac/test/kept", "k");
+            b.configure({ url: `127.0.0.1:${port}`, clientId: newClientId() });
+            await until(() => b.state === "online");
+            await new Promise((r) => setTimeout(r, 100));
+            await send("hac/test/plain", "ON", false);
+            await send("hac/test/kept", "ON", true);
+            await until(() => !!b.value("hac/test/plain") && !!b.value("hac/test/kept"));
+
+            // Another page: both change unheard
+            b.release("k");
+            await new Promise((r) => setTimeout(r, 100));
+            await send("hac/test/plain", "OFF", false);
+            await send("hac/test/kept", "OFF", true);
+
+            b.subscribe("hac/test/plain", "k");
+            b.subscribe("hac/test/kept", "k");
+            await until(() => dropped.length > 0);
+            expect(dropped).toEqual(["hac/test/plain"]);
+            expect(b.value("hac/test/plain")).toBeUndefined();
+            expect(b.value("hac/test/kept")?.payload).toBe("OFF");
+            b.close();
+        });
+
+        it("keeps a value a key listens to when the settings panel opens and closes", async () => {
+            const b = new Broker(quiet);
+            b.subscribe("hac/test/live", "k");
+            b.configure({ url: `127.0.0.1:${port}`, clientId: newClientId() });
+            await until(() => b.state === "online");
+            await new Promise((r) => setTimeout(r, 100));
+            await send("hac/test/live", "ON", false);
+            await until(() => !!b.value("hac/test/live"));
+            b.subscribe("#", "panel");
+            await new Promise((r) => setTimeout(r, 900));
+            b.unsubscribe("#", "panel");
+            expect(b.value("hac/test/live")).toMatchObject({ payload: "ON" });
+            expect(b.value("hac/test/live")?.stale).toBeUndefined();
+            b.close();
+        });
     });
 });

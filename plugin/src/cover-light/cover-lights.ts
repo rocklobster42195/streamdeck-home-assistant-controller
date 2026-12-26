@@ -82,6 +82,7 @@ export class CoverLights {
             k.settings = settings;
             k.last = undefined;
         } else this.keys.set(id, { settings, sentAt: 0 });
+        this.releaseRemoved(id);
         this.follow(id);
         this.render(id);
         if (settings.active) this.o.onActive?.();
@@ -126,7 +127,8 @@ export class CoverLights {
         const k = this.keys.get(id);
         if (!k) return;
         const lamps = k.settings.lamps ?? [];
-        if (this.o.ha.state !== "online" || !lamps.length) throw new Error("cover light: no lamps or no Home Assistant");
+        // Without lamps it can still be switched off
+        if (this.o.ha.state !== "online" || (!lamps.length && !k.settings.active)) throw new Error("cover light: no lamps or no Home Assistant");
         const transition = transitionOf(k.settings);
         if (k.settings.active) {
             clearTimeout(k.timer);
@@ -138,11 +140,11 @@ export class CoverLights {
                 if (!(await this.o.ha.callService("scene", "turn_on", { entity_id: `scene.${sceneId(id)}`, transition }))) throw new Error("cover light: snapshot gone");
                 return;
             }
-            const results = await Promise.all(lamps.map((l) => this.restoreLamp(l, snapshot[l], transition)));
+            const results = await Promise.all(Object.entries(snapshot).map(([l, snap]) => this.restoreLamp(l, snap, transition)));
             if (results.includes(false)) throw new Error("cover light: lamps not restored");
             return;
         }
-        const snapshot = Object.fromEntries(lamps.map((l) => [l, this.snapshotOf(l)]));
+        const snapshot = this.snapshotsOf(lamps);
         k.switchOn = true;
         k.sent = undefined;
         this.set(id, k, true, snapshot);
@@ -155,9 +157,27 @@ export class CoverLights {
         this.keys.clear();
     }
 
-    private snapshotOf(lamp: string): LampSnapshot {
+    /** The lamps' states; one HA doesn't reach is left out, so it is never switched off by mistake. */
+    private snapshotsOf(lamps: string[]): Record<string, LampSnapshot> {
+        return Object.fromEntries(lamps.map((l) => [l, this.snapshotOf(l)] as const).filter((x): x is [string, LampSnapshot] => !!x[1]));
+    }
+
+    /** Lamps taken out of the list while the key is on go back to how they were at once. */
+    private releaseRemoved(id: string): void {
+        const k = this.keys.get(id);
+        const snapshot = k?.settings.snapshot;
+        // While HA is away they stay in the snapshot, and "off" brings them back
+        if (!k?.settings.active || !snapshot || this.o.ha.state !== "online") return;
+        const removed = Object.keys(snapshot).filter((l) => !k.settings.lamps?.includes(l));
+        if (!removed.length) return;
+        for (const l of removed) void this.restoreLamp(l, snapshot[l], transitionOf(k.settings));
+        this.set(id, k, true, Object.fromEntries(Object.entries(snapshot).filter(([l]) => !removed.includes(l))));
+    }
+
+    private snapshotOf(lamp: string): LampSnapshot | undefined {
         const e = this.o.ha.entities[lamp];
-        if (e?.state !== "on") return { on: false };
+        if (e?.state === "off") return { on: false };
+        if (e?.state !== "on") return undefined;
         const a = e.attributes ?? {};
         const snap: LampSnapshot = { on: true };
         if (typeof a.brightness === "number") snap.brightness = a.brightness;
@@ -169,9 +189,7 @@ export class CoverLights {
     }
 
     /** Puts a lamp back as it was; no effect is ever sent (see the top of the file). */
-    private restoreLamp(lamp: string, snap: LampSnapshot | undefined, transition: number): Promise<boolean> {
-        // A lamp that joined the key after it went on has no snapshot: it stays as it is
-        if (!snap) return Promise.resolve(true);
+    private restoreLamp(lamp: string, snap: LampSnapshot, transition: number): Promise<boolean> {
         if (!snap.on) return this.o.ha.callService("light", "turn_off", { entity_id: lamp, transition });
         return this.o.ha.callService("light", "turn_on", {
             entity_id: lamp,
@@ -232,6 +250,10 @@ export class CoverLights {
         k.switchOn = false;
         k.sentAt = this.now();
         if (!lamps.length) return;
+        // A lamp that joined later, or wasn't reachable when the key went on: remember it now
+        const snapshot = k.settings.snapshot;
+        const late = snapshot ? lamps.filter((l) => !snapshot[l] && this.snapshotOf(l)) : [];
+        if (late.length) this.set(id, k, true, { ...snapshot, ...this.snapshotsOf(late) });
         const brightness = Number(k.settings.brightness);
         await this.o.ha.callService("light", "turn_on", {
             entity_id: lamps,

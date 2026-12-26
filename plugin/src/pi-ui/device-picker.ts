@@ -82,7 +82,7 @@ export class HacDevice extends HTMLElement {
     private haSetUp(): boolean {
         if (!HA_ACTIONS.has(this.action)) return false;
         const g = sd.globalSettings as Record<string, unknown>;
-        return filled(g.haUrl) || filled(g.haToken);
+        return filled(g.haUrl) || filled(g.haToken) || filled(g.haTokenProtected);
     }
 
     /** A new key (no source, no topics) starts with Home Assistant when HA is set up. */

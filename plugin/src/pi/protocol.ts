@@ -1,5 +1,6 @@
 // HAC's messages between the plugin and its property inspectors (shared by both sides). The kit
 // handles "pi-ready", "options" and "options-result" itself.
+import type { SecretName, SecretStates } from "../connections";
 import type { FoundHa } from "../ha/zeroconf";
 import type { HaState } from "../ha/ha-connection";
 import type { BrokerState } from "../mqtt/broker";
@@ -90,7 +91,7 @@ export type DeviceItem = {
 export type PiRequest =
     | { event: "reconnect" }
     | { event: "ha-reconnect" }
-    | { event: "proxy-password"; value: string }
+    | { event: "secret"; name: SecretName; value: string }
     | { event: "window-opened"; width: number; height: number; scale: number }
     | { event: "ha-find"; requestId: number }
     | { event: "ha-attributes"; requestId: number; entityId: string }
@@ -107,8 +108,8 @@ export type PiRequest =
 export type PiPush =
     | { event: "status"; status: ConnectionStatus }
     | { event: "ha-status"; status: HaStatus }
-    /** Whether a proxy password is stored, and whether it is encrypted. */
-    | { event: "proxy-password-state"; set: boolean; encrypted: boolean }
+    /** Whether the token and the passwords are stored, and whether encrypted. */
+    | { event: "secrets"; secrets: SecretStates }
     | { event: "ha-find-result"; requestId: number; found: FoundHa[] }
     | { event: "ha-attributes-result"; requestId: number; state?: string; attributes: { name: string; value: string }[] }
     | { event: "ha-entity-list-result"; requestId: number; entities: { id: string; name: string }[] }

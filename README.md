@@ -61,6 +61,7 @@ Switches a light, plug or anything else with two states, and shows the state the
 - **On:** a tinted plate and a rounded frame in the key's colour (Yellow Sea by default), the icon in that colour. **Off:** grey. **Unavailable:** dimmed with a red cloud.
 - After a press the key shows the new state at once. If the device doesn't confirm within 3 seconds, the key goes back, so it never shows something that didn't happen.
 - **Value line (optional):** a second value under the icon, e.g. the plug's power "42 W", from the same device or another one, also from an attribute. With colour ranges the key takes the colour of the range the value is in (green, red from 1000 W).
+- **Ask first:** unlocking a lock or opening a garage door or gate takes a second press within 3 seconds ("Press again"); locking and closing act at once. In the settings window you can have a key always ask, or never. *How it works:* garage doors and gates are recognised by their device class in Home Assistant (`garage`, `gate`). In a multi action the key never asks.
 - **With Home Assistant:** lights, switches, input booleans, fans, sirens, humidifiers, locks and covers. *How it works:* HA-C calls the entity's own service (`light.turn_on` / `turn_off`, `lock.lock` / `unlock`, `cover.open_cover` / `close_cover` …) and shows the state HA reports back.
 - **With MQTT:** `ON`/`OFF`, `true`/`false`, `1`/`0` and `open`/`closed` are recognised without setting anything; the key answers in the same words the device uses. Without a state topic (a gate that reports nothing) the key sends on and off by turns.
 
@@ -144,7 +145,7 @@ On a Stream Deck +, an effect (particles, matrix rain, Boing ball, Boing globe) 
 Set up once in **Connections** (in the settings window; the short panel shows the connection in one line).
 
 - **Address:** a host (`192.168.1.20` means `http://192.168.1.20:8123`) or a URL with `http://` or `https://`. **Search the network** finds Home Assistant when it announces itself (zeroconf); over a VPN that usually fails, so type the address.
-- **Token:** a long-lived access token. In Home Assistant, open your profile → **Security** → **Long-lived access tokens** → **Create token**, and paste it here.
+- **Token:** a long-lived access token. In Home Assistant, open your profile → **Security** → **Long-lived access tokens** → **Create token**, and paste it here. On Windows it is stored encrypted, readable only by your account on this PC; on another PC you enter it again.
 
 HA-C reconnects on its own. A refused token shows as "Token refused"; HA-C then stops trying until you change the token or press **Connect**.
 
@@ -208,6 +209,7 @@ npm run check         # build, tests, lint, manifest check
 npm run sim:switch    # Switch keys against an in-process broker with invented devices
 npm run sim:value     # Value keys in both looks with colour ranges
 npm run sim:keys      # Trigger (with confirmation) and Multi-state keys
+npm run sim:ha        # keys against an invented Home Assistant, encrypted token and password
 npm run sim:dial      # Slider dials: a lamp, a thermostat, a blind
 npm run sim:discovery # MQTT discovery: pick a device, the key and dial work
 npm run pi:preview    # the settings pages in a browser, with invented data

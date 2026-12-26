@@ -11,6 +11,7 @@ import { broker } from "../mqtt/connection";
 import { ACCENT } from "../render/svg";
 import { renderPublishKey } from "../render/publish-key";
 import { renderKeyHint } from "../render/switch-key";
+import { Armed } from "./armed";
 import { TopicKey, type KeyInstance, type TopicKeySettings } from "./topic-key";
 
 export type PublishKeySettings = TopicKeySettings & {
@@ -27,12 +28,12 @@ export type PublishKeySettings = TopicKeySettings & {
     colorCaption?: boolean;
 };
 
-const ARM_MS = 3000;
-
 @action({ UUID: "de.boriskemper.ha-controller.publish" })
 export class PublishKey extends TopicKey<PublishKeySettings> {
-    /** Keys waiting for the confirming press, with the timer that disarms them. */
-    private readonly armed = new Map<string, ReturnType<typeof setTimeout>>();
+    private readonly armed = new Armed((id) => {
+        const inst = this.instances.get(id);
+        if (inst) this.render(inst);
+    });
 
     protected override readonly haCapable = true;
 
@@ -44,25 +45,15 @@ export class PublishKey extends TopicKey<PublishKeySettings> {
         return [];
     }
 
-    protected override press(inst: KeyInstance<PublishKeySettings>): void {
+    protected override press(inst: KeyInstance<PublishKeySettings>, inMulti: boolean): void {
         const s = inst.settings;
         const fromHa = this.source(inst) === "ha";
         const topic = s.topic?.trim();
         const call = fromHa ? haTriggerService(s.entityId ?? "") : undefined;
         if (fromHa ? !call : !topic) return this.feedback(inst, "alert");
-        if (s.confirm && !this.armed.has(inst.id)) {
-            this.armed.set(
-                inst.id,
-                setTimeout(() => {
-                    this.armed.delete(inst.id);
-                    this.render(inst);
-                }, ARM_MS),
-            );
-            this.render(inst);
-            return;
-        }
-        this.disarm(inst);
+        const go = !s.confirm || inMulti || this.armed.confirm(inst.id);
         this.render(inst);
+        if (!go) return;
         if (call) {
             streamDeck.logger.info(`[ha] ${call.domain}.${call.service} ${s.entityId}`);
             void ha.call(call.domain, call.service, s.entityId!).then((ok) => this.feedback(inst, ok ? "ok" : "alert", s.color || ACCENT));
@@ -74,7 +65,7 @@ export class PublishKey extends TopicKey<PublishKeySettings> {
     }
 
     protected override disappeared(inst: KeyInstance<PublishKeySettings>): void {
-        this.disarm(inst);
+        this.armed.forget(inst.id);
     }
 
     protected override image(inst: KeyInstance<PublishKeySettings>): string {
@@ -94,10 +85,5 @@ export class PublishKey extends TopicKey<PublishKeySettings> {
             offline: this.isOffline(inst),
             colorCaption: s.colorCaption === true,
         });
-    }
-
-    private disarm(inst: KeyInstance<PublishKeySettings>): void {
-        clearTimeout(this.armed.get(inst.id));
-        this.armed.delete(inst.id);
     }
 }

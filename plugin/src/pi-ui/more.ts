@@ -70,7 +70,7 @@ export class HacSources extends HTMLElement {
 
     private render(): void {
         const g = sd.globalSettings as Record<string, unknown>;
-        const haSetUp = filled(g.haUrl) || filled(g.haToken);
+        const haSetUp = filled(g.haUrl) || filled(g.haToken) || filled(g.haTokenProtected);
         const mqttSetUp = filled(g.brokerUrl);
         if (!haSetUp && !mqttSetUp) {
             this.innerHTML = `<button type="button" class="pi-button pi-button-primary hac-sources-setup">${escapeHtml(t("pi.connect_sources"))}</button>`;

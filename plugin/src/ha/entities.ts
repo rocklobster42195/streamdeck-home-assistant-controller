@@ -43,6 +43,16 @@ export function dimmable(e: HassEntity): boolean {
     return !Array.isArray(modes) || modes.some((m) => m !== "onoff");
 }
 
+/** Feature bits of fans (SET_SPEED) and covers (SET_POSITION) whose value can be set. */
+const SETTABLE: Record<string, number> = { fan: 1, cover: 4 };
+
+/** Whether the entity has a value to turn: a gate that only opens and closes, or a fan without speeds, has none. */
+export function settable(e: HassEntity): boolean {
+    const bit = SETTABLE[domainOf(e.entity_id)];
+    const features = e.attributes.supported_features;
+    return !bit || typeof features !== "number" || (features & bit) !== 0;
+}
+
 /** The states a switchable entity has for on and off ("locked"/"unlocked" for a lock). */
 export function haOnOffStates(entityId: string): { on: string; off: string } | undefined {
     const d = domainOf(entityId);
@@ -56,7 +66,7 @@ const DIALS = new Set(["light", "fan", "cover", "climate", "number", "input_numb
 /** The actions an entity fits, the best one first; `e` lets lights without brightness skip the dial. */
 export function haFits(entityId: string, e?: HassEntity): ActionKind[] {
     const d = domainOf(entityId);
-    const dial = DIALS.has(d) && !(d === "light" && e && !dimmable(e));
+    const dial = DIALS.has(d) && !(e && ((d === "light" && !dimmable(e)) || !settable(e)));
     if (SWITCHABLE[d]) return dial ? ["switch", "slider"] : ["switch"];
     if (d === "climate") return ["slider"];
     if (d === "number" || d === "input_number") return ["slider", "value"];
@@ -85,6 +95,16 @@ export function haSwitchService(entityId: string, turnOn: boolean): { domain: st
     const domain = domainOf(entityId);
     const sw = SWITCHABLE[domain];
     return sw ? { domain, service: turnOn ? sw.turnOn : sw.turnOff } : undefined;
+}
+
+/** Covers one wouldn't want open by accident. */
+const GATES = new Set(["garage", "gate"]);
+
+/** Whether switching the entity unlocks a lock or opens a garage door or gate (the Switch key asks first then). */
+export function opensUp(entityId: string, e: HassEntity | undefined, turnOn: boolean): boolean {
+    const domain = domainOf(entityId);
+    if (domain === "lock") return !turnOn;
+    return domain === "cover" && turnOn && GATES.has(String(e?.attributes.device_class));
 }
 
 /** A select's options (its "options" attribute), in HA's order. */

@@ -152,6 +152,9 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
         broker.onMessage((topic) => {
             for (const inst of this.instances.values()) if (inst.topics.has(topic)) this.render(inst);
         });
+        broker.onDrop((topic) => {
+            for (const inst of this.instances.values()) if (inst.topics.has(topic)) this.render(inst);
+        });
         ha.onState(() => {
             for (const inst of this.instances.values()) this.render(inst);
         });
@@ -283,6 +286,8 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
         if (!inst) return;
         if (this.fromHa(inst) ? ha.state !== "online" || !this.dial(inst) : broker.state !== "online" || !this.commandTopic(inst.settings)) return;
         if (inst.mode.open) return this.rotateLevel(inst, ev.payload.ticks);
+        // A gate without a position to set: say so instead of asking HA for something it refuses
+        if (this.dial(inst)?.fixed) return this.alert(inst);
         // A light's brightness speeds up when turned fast
         const ticks = this.isLight(inst) ? inst.brightnessPace.apply(ev.payload.ticks) : ev.payload.ticks;
         const value = stepValue(this.setpoint(inst), ticks, this.range(inst.settings, this.dial(inst)));
@@ -446,7 +451,12 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
         if (inst && d) {
             const call = d.set(value);
             streamDeck.logger.info(`[ha] ${call.domain}.${call.service} ${inst.settings.entityId} ${JSON.stringify(call.data)}`);
-            return ha.call(call.domain, call.service, inst.settings.entityId!, call.data).then(() => undefined);
+            return ha.call(call.domain, call.service, inst.settings.entityId!, call.data).then((ok) => {
+                if (ok) return;
+                // Refused: back to the reported value, with an alert
+                this.optimistic.clear(id);
+                this.alert(inst);
+            });
         }
         const topic = inst && this.commandTopic(inst.settings);
         if (!inst || !topic) return Promise.resolve();
@@ -492,6 +502,7 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
 
     /** The kit's own alert on the touch strip (red with "!") instead of Stream Deck's triangle. */
     private alert(inst: Instance): void {
+        if (isFeedbackPlaying(inst.id)) return;
         playFeedback(inst.id, { setImage: (image?: string) => inst.action.setFeedback({ "full-canvas": image ?? "" }) }, "alert", {
             width: 200,
             height: 100,
@@ -550,7 +561,7 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
             setpointText: setpoint === undefined ? undefined : localNumber(formatNumber(setpoint, r.step, s.decimals)),
             actual: d?.actual,
             actualText: d?.actual === undefined ? undefined : localNumber(formatNumber(d.actual, 0.1, s.decimals)),
-            unit: s.unit?.trim() || d?.unit || (d?.actual !== undefined || e?.entity_id.startsWith("climate.") ? "°C" : undefined),
+            unit: s.unit?.trim() || d?.unit || (d?.actual !== undefined || e?.entity_id.startsWith("climate.") ? ha.temperatureUnit : undefined),
             label: keyLabel(s, haName(e)),
             icon: mdiPath(s.icon) ?? haIconPath(e),
             min: r.min,

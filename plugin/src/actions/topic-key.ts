@@ -54,12 +54,16 @@ export abstract class TopicKey<S extends TopicKeySettings> extends SingletonActi
         broker.onMessage((topic) => {
             for (const inst of this.instances.values()) if (inst.topics.has(topic)) this.changed(inst, topic);
         });
+        broker.onDrop((topic) => {
+            for (const inst of this.instances.values()) if (inst.topics.has(topic)) this.render(inst);
+        });
     }
 
     /** Topics the key reads (state, availability, …); empty strings are ignored. */
     protected abstract topicsOf(settings: S): (string | undefined)[];
     protected abstract image(inst: KeyInstance<S>): string;
-    protected abstract press(inst: KeyInstance<S>): void;
+    /** `inMulti`: run by a multi action, where nobody can press a second time. */
+    protected abstract press(inst: KeyInstance<S>, inMulti: boolean): void;
     /** A topic of the key received a message (default: redraw). */
     protected changed(inst: KeyInstance<S>, _topic: string): void {
         this.render(inst);
@@ -158,7 +162,7 @@ export abstract class TopicKey<S extends TopicKeySettings> extends SingletonActi
             this.feedback(inst, "alert");
             return;
         }
-        this.press(inst);
+        this.press(inst, ev.payload.isInMultiAction);
     }
 
     /**

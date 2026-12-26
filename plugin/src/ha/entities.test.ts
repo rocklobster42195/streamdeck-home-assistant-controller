@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { HassEntity } from "home-assistant-js-websocket";
 import { sourceOf } from "../source";
-import { haFits, haIcon, haName, haSwitchService, haAttributes, haRead, haOptions, haSelectService, haSwitchState, haTriggerService, isUnavailable } from "./entities";
+import { haFits, haIcon, haName, haSwitchService, haAttributes, haRead, haOptions, haSelectService, haSwitchState, haTriggerService, isUnavailable, opensUp } from "./entities";
 
 const entity = (entity_id: string, state: string, attributes: Record<string, unknown> = {}): HassEntity => ({ entity_id, state, attributes, last_changed: "", last_updated: "", context: { id: "", user_id: null, parent_id: null } });
 
@@ -91,5 +91,14 @@ describe("sourceOf", () => {
         expect(sourceOf({ topic: "cmnd/x" }, true)).toBe("mqtt");
         expect(sourceOf({}, true)).toBe("ha");
         expect(sourceOf({}, false)).toBe("mqtt");
+    });
+    it("knows which switching unlocks or opens something", () => {
+        expect(opensUp("lock.door", undefined, false)).toBe(true);
+        expect(opensUp("lock.door", undefined, true)).toBe(false);
+        const garage = entity("cover.garage", "closed", { device_class: "garage" });
+        expect(opensUp("cover.garage", garage, true)).toBe(true);
+        expect(opensUp("cover.garage", garage, false)).toBe(false);
+        expect(opensUp("cover.blind", entity("cover.blind", "closed", { device_class: "shutter" }), true)).toBe(false);
+        expect(opensUp("light.desk", undefined, true)).toBe(false);
     });
 });

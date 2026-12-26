@@ -12,6 +12,14 @@ type Shown = { deck: string; picture: Picture; send: (p: Picture) => Promise<unk
 const SVG = "data:image/svg+xml;base64,";
 const WHITE = "#ffffff";
 
+/** A rectangle over the whole picture, in numbers: Stream Deck takes "100%" for 100 units. */
+function cover(root: string): string {
+    const box = /\bviewBox="([^"]+)"/.exec(root)?.[1].trim().split(/[\s,]+/);
+    const size = (name: string) => new RegExp(`\\s${name}="([\\d.]+)`).exec(root)?.[1] ?? "0";
+    const [x, y, w, h] = box?.length === 4 ? box : ["0", "0", size("width"), size("height")];
+    return `x="${x}" y="${y}" width="${w}" height="${h}"`;
+}
+
 /** The SVG with a dark layer over it, or (on a background that isn't ours) with fainter content. */
 function dimSvg(uri: string, level: number, transparent = false): string {
     if (!uri.startsWith(SVG)) return uri;
@@ -20,7 +28,7 @@ function dimSvg(uri: string, level: number, transparent = false): string {
     const close = svg.lastIndexOf("</svg>");
     if (!open || close < open) return uri;
     const body = svg.slice(open, close);
-    const dark = transparent ? `<g opacity="${level}">${body}</g>` : `${body}<rect width="100%" height="100%" fill="#000" opacity="${Math.round((1 - level) * 100) / 100}"/>`;
+    const dark = transparent ? `<g opacity="${level}">${body}</g>` : `${body}<rect ${cover(svg.slice(0, open))} fill="#000" opacity="${Math.round((1 - level) * 100) / 100}"/>`;
     return SVG + Buffer.from(svg.slice(0, open) + dark + svg.slice(close)).toString("base64");
 }
 

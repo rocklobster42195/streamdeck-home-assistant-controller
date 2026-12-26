@@ -21,8 +21,20 @@ describe("Night", () => {
         n.setLevel("deck", 1);
         expect(sent).toHaveLength(3);
         expect(sent[0]).toBe(KEY);
-        expect(svgOf(sent[1])).toBe('<svg viewBox="0 0 144 144"><path d="M0"/><rect width="100%" height="100%" fill="#000" opacity="0.7"/></svg>');
+        expect(svgOf(sent[1])).toBe('<svg viewBox="0 0 144 144"><path d="M0"/><rect x="0" y="0" width="144" height="144" fill="#000" opacity="0.7"/></svg>');
         expect(sent[2]).toBe(KEY);
+    });
+
+    it("the dark layer has the picture's own size, never in percent (Stream Deck takes 100% for 100 units)", () => {
+        const layer = (root: string) => {
+            const { n, sent, send } = setup();
+            n.setLevel("deck", 0.5);
+            void n.show("k", "deck", uri(`${root}</svg>`), send);
+            return /<rect ([^>]*) fill/.exec(svgOf(sent[0]))?.[1];
+        };
+        expect(layer('<svg width="200" height="100" viewBox="0 0 200 100">')).toBe('x="0" y="0" width="200" height="100"');
+        expect(layer('<svg width="48" height="48" viewBox="-3 -3 30 30">')).toBe('x="-3" y="-3" width="30" height="30"');
+        expect(layer('<svg stroke-width="2" width="200" height="100">')).toBe('x="0" y="0" width="200" height="100"');
     });
 
     it("only the deck it is for, and no key that is gone", () => {

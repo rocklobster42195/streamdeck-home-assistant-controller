@@ -10,7 +10,7 @@ Switch and show your smart home on your Stream Deck: lights, plugs, sensors, sce
 
 **Looking for something simpler?** If you only use Home Assistant and want a lean, proven plugin, have a look at the [Home Assistant plugin by cgiesche](https://github.com/cgiesche/streamdeck-homeassistant): it has been around for years and does the basics very well. HA-C's focus is different: Home Assistant and MQTT side by side, gauges and dials, a short settings panel with a settings window for the details, and working together with the other plugins of its family.
 
-**Status:** alpha, in daily use on a Stream Deck +. All actions work with Home Assistant entities and with MQTT topics.
+**Status:** beta, in daily use on a Stream Deck +. All actions work with Home Assistant entities and with MQTT topics.
 
 <img src="docs/screenshots/overview.png" width="800" alt="HA-C on a Stream Deck +: switch keys for lamps, value keys with a number, a gauge and an open ring, a power key, a garage and a scene key, and four dials with a lamp, a thermostat, a blind and another lamp"/>
 
@@ -263,7 +263,8 @@ HA-C works the same without other plugins.
 
 ## Planned
 
-- **More of the deck in Home Assistant:** a night mode for all plugins of the family, the Panorama as a light.
+- **Night mode for the whole family:** once it has proven itself here, the same switch will also darken the keys of the [other plugins](#works-with-other-plugins-deckbus) on that Stream Deck.
+- **More of the deck in Home Assistant:** the Panorama as a light.
 - **Cover colour:** keys that take the colour of what is playing in Music Assistant as their "on" colour.
 
 ## Development
@@ -293,7 +294,7 @@ Home Assistant Controller is one of a small family of Stream Deck plugins. They 
 | ![Music Assistant Controller](https://img.shields.io/badge/%20%20%20-009FDF?style=flat-square) | [Music Assistant Controller](https://github.com/rocklobster42195/streamdeck-music-assistant-controller) | your Music Assistant server and its players | alpha |
 | ![System Audio Controller](https://img.shields.io/badge/%20%20%20-E14190?style=flat-square) | [System Audio Controller](https://github.com/rocklobster42195/streamdeck-system-audio-controller) | your computer's sound: volume, apps, microphone | beta |
 | ![X-Air Controller](https://img.shields.io/badge/%20%20%20-00ACA8?style=flat-square) | [X-Air Controller](https://github.com/rocklobster42195/streamdeck-xair-controller) | Behringer X-Air and Midas mixers | alpha |
-| ![Home Assistant Controller](https://img.shields.io/badge/%20%20%20-005DA0?style=flat-square) | **Home Assistant Controller** (this plugin) | your smart home, also over MQTT | alpha |
+| ![Home Assistant Controller](https://img.shields.io/badge/%20%20%20-005DA0?style=flat-square) | **Home Assistant Controller** (this plugin) | your smart home, also over MQTT | beta |
 
 What they have in common:
 

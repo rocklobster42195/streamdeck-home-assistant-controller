@@ -4,11 +4,15 @@ All notable changes to the Home Assistant Controller are documented here.
 
 ## [Unreleased]
 
+## [0.1.2-beta.1] — 2026-12-26
+
+The first beta.
+
 ### Added
 - **New action "Event" (key and dial):** tells Home Assistant how it was used, for your automations: press, double press, long press, and for a dial turned left or right. It arrives as the event `ha_c_key_pressed`, without a broker. With an MQTT broker and "Show Stream Deck in Home Assistant", each key is also an `event` entity on its Stream Deck's own device.
 - **New action "Message" (key):** shows messages from your automations, e.g. "The washing machine is done". A new one flashes briefly and stays until you press the key, or for the time you set. Several are kept, with a count in the corner. Send them with the event `ha_c_message` (with icon, colour, title, duration), or with `notify.send_message` over MQTT.
 - **Acknowledging a message is reported back:** as the event `ha_c_message_acknowledged`, and with MQTT as an `event` entity, e.g. to take back the reminder on your phone.
-- **Night mode for the keys:** with an MQTT broker and "Show Stream Deck in Home Assistant", each Stream Deck gets a switch "Night mode" and its brightness (10–100 %) in Home Assistant. It makes the keys and dials of this plugin darker; a plugin can't change the deck's own brightness or other plugins' keys.
+- **Night mode for the keys:** with an MQTT broker and "Show Stream Deck in Home Assistant", each Stream Deck gets a switch "Night mode" and its brightness (10–100 %) in Home Assistant. It makes the keys and dials of this plugin darker; a plugin can't change the deck's own brightness or other plugins' keys. Planned: the same switch also darkens the keys of the other plugins of the family.
 - Event and Message show examples to copy in their settings window, on one tab for an automation (YAML), on the other for the JS Automations add-on. They use the entities while your Stream Deck is a device in Home Assistant, otherwise the events. Events need a token that belongs to an administrator.
 
 ### Changed

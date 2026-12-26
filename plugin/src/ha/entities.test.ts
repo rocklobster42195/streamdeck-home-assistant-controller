@@ -22,6 +22,10 @@ describe("HA entities on keys", () => {
         expect(haSwitchState(entity("lock.door", "locked"))).toBe("on");
         expect(haSwitchState(entity("lock.door", "unlocked"))).toBe("off");
         expect(haSwitchState(entity("lock.door", "jammed"))).toBe("unknown");
+        expect(haSwitchState(entity("lock.door", "locking"))).toBe("on");
+        expect(haSwitchState(entity("lock.door", "unlocking"))).toBe("off");
+        expect(haSwitchState(entity("cover.garage", "opening"))).toBe("on");
+        expect(haSwitchState(entity("cover.garage", "closing"))).toBe("off");
         expect(haSwitchState(entity("cover.garage", "open"))).toBe("on");
         expect(haSwitchState(entity("cover.garage", "closed"))).toBe("off");
         expect(haSwitchState(entity("light.desk", "unavailable"))).toBe("unknown");

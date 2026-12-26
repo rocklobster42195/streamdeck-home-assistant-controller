@@ -15,6 +15,7 @@ All notable changes to the Home Assistant Controller are documented here.
 
 ### Fixed
 - **MQTT: a key showed the old state after a page change** when the device was switched meanwhile and the broker keeps no state (zigbee2mqtt's default), and the next press then did nothing. Such a state is now dropped when the key comes back or the broker reconnects, and a zigbee2mqtt device is asked for its state.
+- **Locks and covers no longer show a question mark while they move:** "locking", "unlocking", "opening" and "closing" show the state the device is going to. A jammed lock still shows the question mark.
 - **Cover Light: a lamp that wasn't reachable when the key went on is no longer switched off when it goes off**, and a lamp taken out of the list while the key is on goes back to how it was.
 - **Slider dial: covers without a position and fans without speeds are no longer offered**; an existing dial still switches them with a push. When Home Assistant refuses a value, the dial shows an alert and goes back.
 - **Slider dial: thermostats show °F** when Home Assistant is set to it.

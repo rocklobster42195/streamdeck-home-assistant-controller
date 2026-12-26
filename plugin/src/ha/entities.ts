@@ -22,6 +22,9 @@ const SWITCHABLE: Record<string, { on: string; turnOn: string; turnOff: string }
 /** The "off" states per domain (anything else but "on" and these is unknown). */
 const OFF: Record<string, string[]> = { lock: ["unlocked"], cover: ["closed"] };
 
+/** States on the way (a lock's motor runs for seconds): they count as where the device is going. */
+const MOVING: Record<string, Record<string, SwitchState>> = { lock: { locking: "on", unlocking: "off" }, cover: { opening: "on", closing: "off" } };
+
 /** Domains with a list of options (the Multi-state key steps through them with select_option). */
 const SELECTABLE = new Set(["select", "input_select"]);
 
@@ -87,7 +90,7 @@ export function haSwitchState(e: HassEntity | undefined): SwitchState {
     if (!sw) return "unknown";
     if (e.state === sw.on) return "on";
     if (e.state === "off" || OFF[d]?.includes(e.state)) return "off";
-    return "unknown";
+    return MOVING[d]?.[e.state] ?? "unknown";
 }
 
 /** The service that switches the entity on or off; undefined for domains HA-C can't switch. */

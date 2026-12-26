@@ -35,7 +35,8 @@ import { fillTemplate } from "../mqtt/payload";
 import { isUnavailable } from "../mqtt/schemes";
 import { formatNumber, stepValue, toPercent, type SliderRange } from "../mqtt/slider-state";
 import { numberSetting, shownValue, zonesOf } from "../mqtt/value-state";
-import { renderSliderDial, renderSliderMessage } from "../render/slider-dial";
+import { BAR_LAYOUT, renderSliderBar, type SliderBarFeedback } from "../render/slider-bar";
+import { renderSliderDial, renderSliderMessage, type SliderView } from "../render/slider-dial";
 import { pressListenTopic, pressState, runPress, type PressSettings } from "./press-action";
 import { HaToggle } from "./ha-toggle";
 import { Toggle } from "./toggle";
@@ -58,7 +59,7 @@ export type SliderDialSettings = JsonObject &
         /** Decimals on the display; empty: as many as the step needs. */
         decimals?: string;
         /** Empty: the open ring (HA's style). */
-        look?: "open" | "half" | "ring" | "pie";
+        look?: "open" | "half" | "ring" | "pie" | "bar";
         /** Show the value as a percentage of min–max (devices use 0–254, 0–255, 0–100, …). */
         percent?: boolean;
         /** The measured value (a thermostat's room temperature). */
@@ -107,6 +108,8 @@ type Instance = {
     adjustingUntil: number;
     timers: ReturnType<typeof setTimeout>[];
     lastImage?: string;
+    /** The strip layout set last; undefined: the manifest's, our canvas. */
+    layout?: string;
     /** The HA entity last drawn, to redraw only when it changes. */
     seen?: HassEntity;
     /** Where the dial sits (its row is the device's dials). */
@@ -126,6 +129,8 @@ type Instance = {
     push?: { timer: ReturnType<typeof setTimeout>; long: boolean };
 };
 
+/** The manifest's layout: one picture for the whole strip. */
+const CANVAS_LAYOUT = "layouts/canvas.json";
 const CONFIRM_MS = 3000;
 const ADJUST_MS = 1500;
 /** The largest multiplier of a fast spin: brightness steps 5 % (up to 20 %), colour temperature 100 K (up to 800 K). */
@@ -210,6 +215,8 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
         }
         panorama.updateLive(inst.id, this.effectLive(inst));
         panorama.setLevel(inst.id, this.effectLevel(inst));
+        // The bar has no room for the slice; what the dial puts into the effect still counts
+        if (inst.settings.look === "bar" && !inst.mode.open) return undefined;
         return panorama.isActive(inst.id) ? panorama.renderSlice(inst.id) : undefined;
     }
 
@@ -500,10 +507,23 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
         if (inst) this.render(inst);
     }
 
+    /** Our own pictures and the bar need different layouts; a dial that never leaves the canvas needs no switch. */
+    private setLayout(inst: Instance, layout: string): void {
+        if ((inst.layout ?? (inst.settings.look === "bar" ? undefined : CANVAS_LAYOUT)) === layout) return;
+        inst.layout = layout;
+        void inst.action.setFeedbackLayout(layout).catch((e) => streamDeck.logger.warn("[slider] setFeedbackLayout failed", e));
+    }
+
+    /** The strip as one picture, for the kit's feedback. */
+    private canvas(inst: Instance): { setImage(image?: string): Promise<void> } {
+        this.setLayout(inst, CANVAS_LAYOUT);
+        return { setImage: (image?: string) => inst.action.setFeedback({ "full-canvas": image ?? "" }) };
+    }
+
     /** The kit's own alert on the touch strip (red with "!") instead of Stream Deck's triangle. */
     private alert(inst: Instance): void {
         if (isFeedbackPlaying(inst.id)) return;
-        playFeedback(inst.id, { setImage: (image?: string) => inst.action.setFeedback({ "full-canvas": image ?? "" }) }, "alert", {
+        playFeedback(inst.id, this.canvas(inst), "alert", {
             width: 200,
             height: 100,
             background: "#0a0a0a",
@@ -516,7 +536,7 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
 
     /** The kit's check mark on the touch strip (a preset saved or recalled). */
     private ok(inst: Instance): void {
-        playFeedback(inst.id, { setImage: (image?: string) => inst.action.setFeedback({ "full-canvas": image ?? "" }) }, "ok", {
+        playFeedback(inst.id, this.canvas(inst), "ok", {
             width: 200,
             height: 100,
             background: "#0a0a0a",
@@ -532,14 +552,16 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
         if (isFeedbackPlaying(inst.id)) return;
         inst.seen = this.fromHa(inst) ? ha.entities[inst.settings.entityId ?? ""] : undefined;
         inst.mode.setLevels(this.isLight(inst) ? lightLevels(inst.seen) : []);
-        const image = this.image(inst);
+        const picture = this.image(inst);
+        const image = typeof picture === "string" ? picture : JSON.stringify(picture);
         if (image === inst.lastImage) return;
         inst.lastImage = image;
-        void inst.action.setFeedback({ "full-canvas": image }).catch((e) => streamDeck.logger.warn("[slider] setFeedback failed", e));
+        this.setLayout(inst, typeof picture === "string" ? CANVAS_LAYOUT : BAR_LAYOUT);
+        void inst.action.setFeedback(typeof picture === "string" ? { "full-canvas": picture } : picture).catch((e) => streamDeck.logger.warn("[slider] setFeedback failed", e));
     }
 
     /** The dial on an HA entity: range, unit and room temperature from HA, off while it is off. */
-    private haImage(inst: Instance): string {
+    private haImage(inst: Instance): string | SliderBarFeedback {
         const s = inst.settings;
         const t = (k: string) => streamDeck.i18n.t(k);
         if (ha.state === "unconfigured" || ha.state === "invalid") return renderSliderMessage(mdiKnob, t("key.no_ha"), true);
@@ -554,9 +576,8 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
         const off = d?.off === true || (d?.toggles === true && this.haToggle.state(inst.id, s.entityId) === "off");
         // A light's ring wears the lamp's colour, unless a fixed colour or colour ranges are chosen
         const lamp = this.isLight(inst) && !s.fixedRingColor && !s.color?.trim() && !s.thresholds?.length ? lightColor(e) : undefined;
-        return renderSliderDial({
+        return draw(s, {
             background: this.background(inst),
-            look: lookOf(s),
             setpoint,
             setpointText: setpoint === undefined ? undefined : localNumber(formatNumber(setpoint, r.step, s.decimals)),
             actual: d?.actual,
@@ -624,7 +645,7 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
         });
     }
 
-    private image(inst: Instance): string {
+    private image(inst: Instance): string | SliderBarFeedback {
         const s = inst.settings;
         const t = (k: string) => streamDeck.i18n.t(k);
         if (this.fromHa(inst)) return this.haImage(inst);
@@ -634,9 +655,8 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
         const avail = s.availabilityTopic?.trim();
         if (broker.state === "unconfigured" || broker.state === "invalid") return renderSliderMessage(mdiKnob, t("key.no_broker"), true);
         if (!this.commandTopic(s)) return renderSliderMessage(mdiKnob, t("key.choose_topic"), false);
-        return renderSliderDial({
+        return draw(s, {
             background: this.background(inst),
-            look: lookOf(s),
             setpoint,
             setpointText: setpoint === undefined ? undefined : s.percent ? String(toPercent(setpoint, r)) : localNumber(formatNumber(setpoint, r.step, s.decimals)),
             actual: actual?.number,
@@ -656,11 +676,12 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
     }
 }
 
-function levelKey(id: string, level: LightLevel): string {
-    return `${id}:${level}`;
+/** The dial in the chosen look; the open ring when none is chosen. */
+function draw(s: SliderDialSettings, v: Omit<SliderView, "look">): string | SliderBarFeedback {
+    if (s.look === "bar") return renderSliderBar(v);
+    return renderSliderDial({ ...v, look: s.look === "half" || s.look === "ring" || s.look === "pie" ? s.look : "open" });
 }
 
-/** The chosen look; the open ring when none is chosen. */
-function lookOf(s: SliderDialSettings): "open" | "half" | "ring" | "pie" {
-    return s.look === "half" || s.look === "ring" || s.look === "pie" ? s.look : "open";
+function levelKey(id: string, level: LightLevel): string {
+    return `${id}:${level}`;
 }

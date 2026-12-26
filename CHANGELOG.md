@@ -5,6 +5,7 @@ All notable changes to the Home Assistant Controller are documented here.
 ## [Unreleased]
 
 ### Added
+- **Slider dial: a "Bar" look** on Stream Deck's own layout, as Elgato's dials: name, icon, value and a bar in the lamp's colour or your colour ranges. A thermostat shows both temperatures and its mode. The touch strip's own background shows through; a Panorama effect isn't shown on such a dial.
 - **Long press: a second action** on the Switch, Value, Trigger and Multi-state keys ("On press" in the settings window). It switches or runs another Home Assistant entity, or sends an MQTT message. Off by default: keys without it still act the moment they are pressed; with it, a short press acts when you let go.
 - **Covers stop.** A press while a cover moves stops it, the next one sends it the other way (Switch key, Slider dial, Value key's press), also when a wall switch or an automation started it. Before, a second press turned it round at once. Covers that can't stop do so as before.
 - **Covers on the Multi-state key:** open, 50 % and closed, or any positions you like. The icon pulses while the cover moves, a press then stops it. Garage doors and gates ask before they open.

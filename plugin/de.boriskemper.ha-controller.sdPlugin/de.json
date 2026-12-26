@@ -244,6 +244,8 @@
 			"hide_label": "Ohne Namen",
 			"set_up_hint": "Noch nicht eingerichtet: wähle oben ein Gerät, oder richte die Taste hier ein (z. B. mit einem MQTT-Topic).",
 			"look_open": "Offen",
+			"look_bar": "Balken",
+			"bar_hint": "Der Balken nutzt das eigene Layout von Stream Deck: Der Hintergrund der Touchleiste scheint durch, einen Panorama-Effekt zeigt dieser Dial nicht.",
 			"look_pie": "Torte",
 			"press_entity": "Entity",
 			"press_entity_placeholder": "z. B. light.wohnzimmer oder scene.kino",

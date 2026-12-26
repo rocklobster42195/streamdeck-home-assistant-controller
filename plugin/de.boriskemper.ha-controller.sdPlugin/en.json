@@ -244,6 +244,8 @@
 			"hide_label": "No name",
 			"set_up_hint": "Not set up yet: pick a device above, or set the key up here (e.g. with an MQTT topic).",
 			"look_open": "Open",
+			"look_bar": "Bar",
+			"bar_hint": "The bar uses Stream Deck’s own layout: the touch strip’s background shows through, and this dial shows no Panorama effect.",
 			"look_pie": "Pie",
 			"press_entity": "Entity",
 			"press_entity_placeholder": "e.g. light.living_room or scene.cinema",

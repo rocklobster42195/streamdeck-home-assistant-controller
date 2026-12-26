@@ -54,12 +54,14 @@
   </pi-section>
 
   <pi-section title="pi.appearance">
-    <pi-choice setting="look" default="open" columns="4" data-options='[
+    <pi-choice setting="look" default="open" columns="5" data-options='[
       {"value":"open","label":"pi.look_open","icon":"open"},
       {"value":"half","label":"pi.look_gauge","icon":"half"},
       {"value":"ring","label":"pi.look_ring","icon":"ring"},
-      {"value":"pie","label":"pi.look_pie","icon":"pie"}
+      {"value":"pie","label":"pi.look_pie","icon":"pie"},
+      {"value":"bar","label":"pi.look_bar","icon":"bar"}
     ]'></pi-choice>
+    <div class="pi-hint" data-show-when="look=bar" data-show-default="open" data-i18n="pi.bar_hint"></div>
     <div data-show-when="source=ha" data-show-default="mqtt">
       <pi-toggle setting="fixedRingColor" label="pi.ring_fixed" hint="pi.ring_fixed_hint"></pi-toggle>
     </div>

@@ -23,6 +23,7 @@
         "sim:discovery": "node tools/sd-sim/discovery.mjs sim-out",
         "sim:ha": "node tools/sd-sim/ha.mjs sim-out",
         "sim:long": "node tools/sd-sim/long-press.mjs sim-out",
+        "sim:bar": "node tools/sd-sim/bar.mjs",
         "sim:covers": "node tools/sd-sim/covers.mjs sim-out",
         "showcase": "DECKBUS_NAMESPACE=showcase node tools/sd-sim/showcase.mjs"
     },

@@ -174,6 +174,13 @@ export async function startSim({ globalSettings = {}, language = "de", verbose =
             send({ event: "keyDown", action: slot.action, context, device: DEVICE.id, payload: payload(slot) });
             send({ event: "keyUp", action: slot.action, context, device: DEVICE.id, payload: payload(slot) });
         },
+        /** Press and hold for `ms`; resolves when the key is up again. */
+        async hold(context, ms) {
+            const slot = state.slots.get(context);
+            send({ event: "keyDown", action: slot.action, context, device: DEVICE.id, payload: payload(slot) });
+            await new Promise((r) => setTimeout(r, ms));
+            send({ event: "keyUp", action: slot.action, context, device: DEVICE.id, payload: payload(slot) });
+        },
         rotate(context, ticks) {
             const slot = state.slots.get(context);
             send({ event: "dialRotate", action: slot.action, context, device: DEVICE.id, payload: payload(slot, { ticks, pressed: false }) });

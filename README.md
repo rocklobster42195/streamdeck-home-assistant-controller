@@ -93,6 +93,15 @@ Steps through a list on every press, e.g. a fan off → 1 → 2 → 3 → off, a
 - **Covers** step through open, 50 % and closed; add any other position as a state with its number (0 closed, 100 open). The icon pulses while the cover moves, a press then stops it, and the next one goes on with the list. Garage doors and gates ask before they open.
 - **With MQTT:** "Add …" takes the value the device reports right now into the list.
 
+### A second action on a long press
+
+The Switch, Value, Trigger and Multi-state keys can do something else when you hold them for half a second, e.g. a lamp's key switches the whole room off. Choose it in the settings window under **On press** → **Long press** → **Second action**:
+
+- **With Home Assistant:** any entity. A light, plug, cover or lock is switched; a scene, script, button or automation is run. A check mark confirms it, an exclamation mark on red says it failed.
+- **With MQTT:** a topic and a fixed payload.
+- A short press then acts when you let go, not when you press. Keys without a second action act at once, as before.
+- Before it unlocks a lock or opens a garage door or gate, the key asks ("Press again"). In a multi action only the normal press runs.
+
 ### Slider *(dial, Stream Deck + only)*
 
 Sets a value by turning: a lamp's brightness, a thermostat's setpoint, a blind's position.

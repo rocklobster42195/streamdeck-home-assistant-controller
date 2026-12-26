@@ -43,14 +43,14 @@ export class HaToggle {
         return state === "on" ? "off" : "on";
     }
 
-    /** Switch to the other state, or stop a moving cover; false when the entity can't be switched. */
-    press(id: string, entityId: string): boolean {
+    /** Switch to the other state, or stop a moving cover; false when the entity can't be switched. `done` tells whether HA took it. */
+    press(id: string, entityId: string, done?: (ok: boolean) => void): boolean {
         const next = this.next(id, entityId);
         if (next === "stop") {
             if (!ha.connection) return false;
             streamDeck.logger.info(`[ha] cover.stop_cover ${entityId}`);
             this.optimistic.clear(id);
-            void ha.call("cover", "stop_cover", entityId);
+            void ha.call("cover", "stop_cover", entityId).then(done);
             return true;
         }
         const turnOn = next === "on";
@@ -58,6 +58,7 @@ export class HaToggle {
         if (!call || !ha.connection) return false;
         streamDeck.logger.info(`[ha] ${call.domain}.${call.service} ${entityId}`);
         void ha.call(call.domain, call.service, entityId).then((ok) => {
+            done?.(ok);
             if (ok) return;
             this.optimistic.clear(id);
             this.redraw(id);

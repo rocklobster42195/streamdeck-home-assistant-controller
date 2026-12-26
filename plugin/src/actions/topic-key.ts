@@ -1,22 +1,36 @@
 // Base for HAC's keys: instances, their source (a Home Assistant entity or MQTT topics), the topics
 // each one listens to (subscribed through the shared broker and released when the key goes away),
 // a redraw when its entity, one of its topics or a connection changes, and the device's
-// availability. Subclasses draw the key and react to a press.
+// availability. Subclasses draw the key and react to a press; the optional second action on a long
+// press is the same for all of them and lives here.
 import { isFeedbackPlaying, playFeedback, type FeedbackKind } from "@rocklobster42195/streamdeck-kit";
-import streamDeck, { type DidReceiveSettingsEvent, type KeyAction, type KeyDownEvent, SingletonAction, type TitleParametersDidChangeEvent, type WillAppearEvent, type WillDisappearEvent } from "@elgato/streamdeck";
+import streamDeck, { type DidReceiveSettingsEvent, type KeyAction, type KeyDownEvent, type KeyUpEvent, SingletonAction, type TitleParametersDidChangeEvent, type WillAppearEvent, type WillDisappearEvent } from "@elgato/streamdeck";
 import type { JsonObject } from "@elgato/utils";
 import type { HassEntity } from "home-assistant-js-websocket";
 import { ha } from "../ha/connection";
-import { isUnavailable as entityUnavailable } from "../ha/entities";
+import { haTriggerService, isUnavailable as entityUnavailable, opensUp } from "../ha/entities";
+import { haIconPath } from "../ha/icons";
 import { broker } from "../mqtt/connection";
 import { isUnavailable } from "../mqtt/schemes";
-import { BG } from "../render/svg";
+import { renderArmedKey } from "../render/armed-key";
+import { ACCENT, BG } from "../render/svg";
 import { renderKeyHint } from "../render/switch-key";
+import { mdiGestureTapHold } from "@mdi/js";
+import { Armed } from "./armed";
+import { HaToggle } from "./ha-toggle";
+import { LongPress } from "./long-press";
 import { keyLabel, sourceOf, type Source, type SourceSettings } from "../source";
 
 export type TopicKeySettings = SourceSettings & {
     /** Topic that reports whether the device is reachable ("online"/"offline"). */
     availabilityTopic?: string;
+    /** What a long press does: nothing (the default; the key then acts at once), or a second action. */
+    longAction?: "none" | "run";
+    /** HA: what it switches (a light, a cover) or runs (a scene, a script). */
+    longEntityId?: string;
+    /** MQTT: the message it sends. */
+    longTopic?: string;
+    longPayload?: string;
 } & JsonObject;
 
 export type KeyInstance<S extends JsonObject> = {
@@ -33,6 +47,13 @@ export type KeyInstance<S extends JsonObject> = {
 
 export abstract class TopicKey<S extends TopicKeySettings> extends SingletonAction<S> {
     protected readonly instances = new Map<string, KeyInstance<S>>();
+    private readonly longPress = new LongPress();
+    private readonly longToggle = new HaToggle(() => {});
+    /** A long press that would unlock or open something waits for a second press. */
+    private readonly longArmed = new Armed((id) => {
+        const inst = this.instances.get(id);
+        if (inst) this.render(inst);
+    });
 
     constructor(protected readonly name: string) {
         super();
@@ -131,6 +152,9 @@ export abstract class TopicKey<S extends TopicKeySettings> extends SingletonActi
         const inst = this.instances.get(ev.action.id);
         if (!inst) return;
         this.disappeared(inst);
+        this.longPress.forget(inst.id);
+        this.longArmed.forget(inst.id);
+        this.longToggle.forget(inst.id);
         broker.release(inst.id);
         this.instances.delete(inst.id);
     }
@@ -162,7 +186,40 @@ export abstract class TopicKey<S extends TopicKeySettings> extends SingletonActi
             this.feedback(inst, "alert");
             return;
         }
-        this.press(inst, ev.payload.isInMultiAction);
+        if (this.longArmed.has(inst.id)) return this.runLong(inst);
+        // Nobody holds a key in a multi action
+        if (ev.payload.isInMultiAction || inst.settings.longAction !== "run") return this.press(inst, ev.payload.isInMultiAction);
+        this.longPress.down(inst.id, () => this.runLong(inst));
+    }
+
+    override onKeyUp(ev: KeyUpEvent<S>): void {
+        const inst = this.instances.get(ev.action.id);
+        if (inst && this.longPress.up(inst.id)) this.press(inst, false);
+    }
+
+    /** The second action: an HA entity is run once or switched, whichever it can; MQTT sends a message. */
+    private runLong(inst: KeyInstance<S>): void {
+        const s = inst.settings;
+        const done = (ok: boolean) => this.feedback(inst, ok ? "ok" : "alert", ACCENT);
+        if (this.source(inst) === "mqtt") {
+            const topic = s.longTopic?.trim();
+            const sent = !!topic && broker.publish(topic, s.longPayload ?? "");
+            if (sent) streamDeck.logger.info(`[${this.name}] long press: ${topic} ← ${s.longPayload ?? ""}`);
+            return done(sent);
+        }
+        const target = s.longEntityId?.trim();
+        if (!target) return done(false);
+        const call = haTriggerService(target);
+        if (call) {
+            streamDeck.logger.info(`[ha] long press: ${call.domain}.${call.service} ${target}`);
+            void ha.call(call.domain, call.service, target).then(done);
+            return;
+        }
+        const next = this.longToggle.next(inst.id, target);
+        if (next !== "stop" && opensUp(target, ha.entities[target], next === "on") && !this.longArmed.confirm(inst.id)) return this.render(inst);
+        this.longArmed.forget(inst.id);
+        if (!this.longToggle.press(inst.id, target, done)) done(false);
+        this.render(inst);
     }
 
     /**
@@ -184,7 +241,9 @@ export abstract class TopicKey<S extends TopicKeySettings> extends SingletonActi
         // The feedback owns the key while it plays; the key redraws when it ends
         if (isFeedbackPlaying(inst.id)) return;
         inst.seen = this.entityIds(inst).map((id) => ha.entities[id]);
-        const image = this.image(inst);
+        const image = this.longArmed.has(inst.id)
+            ? renderArmedKey(haIconPath(ha.entities[inst.settings.longEntityId?.trim() ?? ""]) ?? mdiGestureTapHold, ACCENT, streamDeck.i18n.t("key.press_again"))
+            : this.image(inst);
         if (image === inst.lastImage) return;
         inst.lastImage = image;
         void inst.action.setImage(image).catch((e) => streamDeck.logger.warn(`[${this.name}] setImage failed`, e));

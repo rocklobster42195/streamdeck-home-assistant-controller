@@ -34,6 +34,23 @@
 
   <pi-section title="pi.on_press">
     <pi-toggle setting="confirm" label="pi.confirm" hint="pi.confirm_hint"></pi-toggle>
+    <div class="pi-win">
+      <div class="hac-sub" data-i18n="pi.long_press"></div>
+      <pi-choice setting="longAction" default="none" columns="2" data-options='[
+        {"value":"none","label":"pi.press_none","icon":"none"},
+        {"value":"run","label":"pi.long_run","icon":"hold"}
+      ]'></pi-choice>
+      <div data-show-when="longAction=run" data-show-default="none">
+        <div data-show-when="source=ha" data-show-default="mqtt">
+          <hac-ha-entity setting="longEntityId" label="pi.press_entity" placeholder="pi.press_entity_placeholder" hint="pi.long_entity_hint"></hac-ha-entity>
+        </div>
+        <div data-show-when="source=mqtt" data-show-default="mqtt">
+          <hac-topic setting="longTopic" label="pi.send_topic" placeholder="pi.topic_search_placeholder"></hac-topic>
+          <pi-field setting="longPayload" label="pi.send_payload" placeholder="pi.send_payload_placeholder"></pi-field>
+        </div>
+        <div class="pi-hint hac-sub-hint" data-i18n="pi.long_hint"></div>
+      </div>
+    </div>
   </pi-section>
 
   <hac-fold class="pi-win" title="pi.advanced" data-show-when="source=mqtt" data-show-default="mqtt">

@@ -35,6 +35,7 @@ import { fillTemplate } from "../mqtt/payload";
 import { isUnavailable } from "../mqtt/schemes";
 import { formatNumber, stepValue, toPercent, type SliderRange } from "../mqtt/slider-state";
 import { numberSetting, shownValue, zonesOf } from "../mqtt/value-state";
+import { showDial } from "../night/screen";
 import { BAR_LAYOUT, renderSliderBar, type SliderBarFeedback } from "../render/slider-bar";
 import { renderSliderAsk, renderSliderDial, renderSliderMessage, type SliderView } from "../render/slider-dial";
 import { pressListenTopic, pressState, runPress, type PressSettings } from "./press-action";
@@ -557,9 +558,9 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
     }
 
     /** The strip as one picture, for the kit's feedback. */
-    private canvas(inst: Instance): { setImage(image?: string): Promise<void> } {
+    private canvas(inst: Instance): { setImage(image?: string): Promise<unknown> } {
         this.setLayout(inst, CANVAS_LAYOUT);
-        return { setImage: (image?: string) => inst.action.setFeedback({ "full-canvas": image ?? "" }) };
+        return { setImage: (image?: string) => showDial(inst.action, { "full-canvas": image ?? "" }) };
     }
 
     /** The kit's own alert on the touch strip (red with "!") instead of Stream Deck's triangle. */
@@ -599,7 +600,7 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
         if (image === inst.lastImage) return;
         inst.lastImage = image;
         this.setLayout(inst, typeof picture === "string" ? CANVAS_LAYOUT : BAR_LAYOUT);
-        void inst.action.setFeedback(typeof picture === "string" ? { "full-canvas": picture } : picture).catch((e) => streamDeck.logger.warn("[slider] setFeedback failed", e));
+        void showDial(inst.action, typeof picture === "string" ? { "full-canvas": picture } : picture).catch((e) => streamDeck.logger.warn("[slider] setFeedback failed", e));
     }
 
     /** The dial on an HA entity: range, unit and room temperature from HA, off while it is off. */

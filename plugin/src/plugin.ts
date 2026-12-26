@@ -2,6 +2,7 @@ import streamDeck from "@elgato/streamdeck";
 import { setKitLogger } from "@rocklobster42195/streamdeck-kit";
 import { SwitchKey } from "./actions/switch-key";
 import { CoverLightKey } from "./actions/cover-light-key";
+import { deckOf } from "./actions/deck";
 import { EventAction } from "./actions/event-action";
 import { MessageKey } from "./actions/message-key";
 import { MultiStateKey } from "./actions/multi-state-key";
@@ -10,6 +11,8 @@ import { SliderDial } from "./actions/slider-dial";
 import { ValueKey } from "./actions/value-key";
 import { startHacBus, trackHacActions } from "./bus/hac-bus";
 import { startConnections } from "./connections";
+import { deckEntities } from "./ha-device/device";
+import { night } from "./night/screen";
 import { setNumberLanguage } from "./format";
 import { initPiBridge } from "./pi/handlers";
 
@@ -27,6 +30,10 @@ streamDeck.actions.registerAction(new MessageKey());
 const coverLightKey = new CoverLightKey();
 streamDeck.actions.registerAction(coverLightKey);
 initPiBridge();
+// Any key of HA-C makes its deck a device in HA (while that is on), with the night mode
+streamDeck.actions.onWillAppear((ev) => deckEntities.showDeck(deckOf(ev.action.device)));
+streamDeck.actions.onWillDisappear((ev) => night.forget(ev.action.id));
+deckEntities.onNight = (deck, level) => night.setLevel(deck, level);
 trackHacActions();
 
 await streamDeck.connect();

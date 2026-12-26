@@ -108,6 +108,25 @@ try {
     await sim.sleep(100);
     check("nothing left: the quiet key", svg(again).includes("News"));
 
+    const bar = sim.add("slider", { source: "ha", entityId: "light.desk", look: "bar" }, { column: 1, controller: "Encoder" });
+    const own = sim.add("switch", { source: "ha", entityId: "light.desk" }, { column: 0, row: 1 });
+    await sim.sleep(300);
+    const nightSet = JSON.parse(sent.find((m) => m.topic.endsWith("-night/config"))?.payload ?? "{}").command_topic;
+    const dark = (c) => svg(c).includes('fill="#000" opacity="0.7"/></svg>');
+    const day = slot(own).image;
+    await publish(nightSet, "ON");
+    await sim.sleep(200);
+    check("night mode darkens keys and dials", dark(own) && dark(key) && Buffer.from(slot(dial).feedback["full-canvas"].split(",")[1], "base64").toString().includes('opacity="0.7"/></svg>') && slot(bar).feedback.title?.color === "#4d4d4d", JSON.stringify(slot(bar).feedback.title));
+    await sim.snapshot(out, "6-night");
+    sim.press(fast);
+    await sim.sleep(1000);
+    check("also after a key has drawn again", dark(fast));
+    await publish(nightSet, "OFF");
+    await sim.sleep(200);
+    check("and day brings the same picture back", slot(own).image === day && slot(bar).feedback.title?.color === "#ffffff");
+    await publish(nightSet, "ON");
+    await sim.sleep(200);
+
     sim.piOpen(key);
     sim.piSend(key, { event: "deck-ids", requestId: 7, name: "Table" });
     await sim.sleep(200);
@@ -119,6 +138,7 @@ try {
     await sim.sleep(1500);
     const topics = [gone.replace("desk", "table"), configs.find((m) => m.topic.includes("/notify/")).topic];
     check("switched off: the entities are removed", topics.every((t) => sent.some((m) => m.topic === t && m.payload === "")));
+    check("and night ends with them", !dark(own));
     const alerts = slot(fast).alerts;
     sim.press(fast);
     await sim.sleep(300);

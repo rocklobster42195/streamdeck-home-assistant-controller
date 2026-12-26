@@ -12,6 +12,7 @@ import { haTriggerService, isUnavailable as entityUnavailable } from "../ha/enti
 import { haIconPath } from "../ha/icons";
 import { broker } from "../mqtt/connection";
 import { isUnavailable } from "../mqtt/schemes";
+import { showKey } from "../night/screen";
 import { renderArmedKey } from "../render/armed-key";
 import { ACCENT, BG } from "../render/svg";
 import { renderKeyHint } from "../render/switch-key";
@@ -226,7 +227,7 @@ export abstract class TopicKey<S extends TopicKeySettings> extends SingletonActi
      * the key's colour with a check mark, or red with an exclamation mark (see the kit's feedback.ts).
      */
     protected feedback(inst: KeyInstance<S>, kind: FeedbackKind, color?: string): void {
-        playFeedback(inst.id, inst.action, kind, {
+        playFeedback(inst.id, { setImage: (image?: string) => showKey(inst.action, image) }, kind, {
             color: kind === "ok" ? color : undefined,
             background: BG,
             restore: () => {
@@ -245,7 +246,7 @@ export abstract class TopicKey<S extends TopicKeySettings> extends SingletonActi
             : this.image(inst);
         if (image === inst.lastImage) return;
         inst.lastImage = image;
-        void inst.action.setImage(image).catch((e) => streamDeck.logger.warn(`[${this.name}] setImage failed`, e));
+        void showKey(inst.action, image).catch((e) => streamDeck.logger.warn(`[${this.name}] setImage failed`, e));
     }
 
     private listen(inst: KeyInstance<S>): void {

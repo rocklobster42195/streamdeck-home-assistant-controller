@@ -113,6 +113,45 @@ describe("DeckEntities", () => {
         expect(s.d.ids(deck, "Tür", [])).toBeUndefined();
     });
 
+    it("night mode: from HA, remembered, off when the deck is no device any more", () => {
+        const s = setup();
+        const levels: [string, number][] = [];
+        s.d.onNight = (d, l) => levels.push([d, l]);
+        s.restore();
+        s.d.setEnabled(true);
+        s.d.showDeck(deck);
+        expect(s.published.map((p) => p.topic)).toEqual([t.nightConfig, t.brightnessConfig, t.night, t.brightness]);
+        expect(JSON.parse(s.published[0].payload)).toMatchObject({ default_entity_id: "switch.stream_deck_night_mode", command_topic: `${t.night}/set` });
+        levels.length = 0;
+        s.receive(`${t.night}/set`, "ON", true);
+        expect(levels).toEqual([]);
+        s.receive(`${t.night}/set`, "ON", false);
+        s.receive(`${t.brightness}/set`, "5", false);
+        s.receive(`${t.brightness}/set`, "x", false);
+        expect(levels).toEqual([[key, 0.3], [key, 0.1]]);
+        expect(s.published.slice(-2)).toEqual([{ topic: t.night, payload: "ON", retain: true }, { topic: t.brightness, payload: "10", retain: true }]);
+        s.d.setEnabled(false);
+        expect(levels.at(-1)).toEqual([key, 1]);
+
+        // After a restart it is still night
+        const again = setup(s.saved.at(-1));
+        const later: [string, number][] = [];
+        again.d.onNight = (d, l) => later.push([d, l]);
+        again.restore();
+        again.d.setEnabled(true);
+        expect(later.at(-1)).toEqual([key, 0.1]);
+    });
+
+    it("the bridge's own switch isn't taken for a leftover", () => {
+        const s = setup();
+        s.restore();
+        s.d.setEnabled(true);
+        s.receive(`homeassistant/switch/${info.nodeId}/cover_light/config`, "{}");
+        expect(s.published).toEqual([]);
+        s.receive(`homeassistant/switch/${info.nodeId}/deadbeef-night/config`, "{}");
+        expect(s.published).toHaveLength(1);
+    });
+
     it("the notify entity's messages reach the deck, retained ones don't", () => {
         const s = setup();
         const got: string[][] = [];

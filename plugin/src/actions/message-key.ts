@@ -13,6 +13,7 @@ import { deckEntities } from "../ha-device/device";
 import { ha } from "../ha/connection";
 import { MessageBoard, parseMessage, readMessage, type Incoming, type Message } from "../messages/messages";
 import { broker } from "../mqtt/connection";
+import { showKey } from "../night/screen";
 import { flashAt, renderMessageKey } from "../render/message-key";
 import { ACCENT } from "../render/svg";
 import { renderKeyHint } from "../render/switch-key";
@@ -154,7 +155,7 @@ export class MessageKey extends SingletonAction<Settings> {
         const image = this.image(inst, m, count);
         if (image === inst.lastImage) return;
         inst.lastImage = image;
-        void inst.action.setImage(image).catch((e) => streamDeck.logger.warn("[message] setImage failed", e));
+        void showKey(inst.action, image).catch((e) => streamDeck.logger.warn("[message] setImage failed", e));
     }
 
     private image(inst: Instance, m: Message | undefined, count: number): string {

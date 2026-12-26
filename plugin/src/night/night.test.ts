@@ -1,0 +1,54 @@
+import { describe, expect, it } from "vitest";
+import { Night, type Picture } from "./night";
+
+const uri = (svg: string) => `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
+const svgOf = (p: Picture) => Buffer.from(String(p).split(",")[1], "base64").toString();
+const KEY = uri('<svg viewBox="0 0 144 144"><path d="M0"/></svg>');
+
+function setup() {
+    const n = new Night();
+    const sent: Picture[] = [];
+    const send = async (p: Picture) => void sent.push(p);
+    return { n, sent, send };
+}
+
+describe("Night", () => {
+    it("by day the picture goes out as it is; night darkens it at once, day brings it back", () => {
+        const { n, sent, send } = setup();
+        void n.show("k", "deck", KEY, send);
+        n.setLevel("deck", 0.3);
+        n.setLevel("deck", 0.3);
+        n.setLevel("deck", 1);
+        expect(sent).toHaveLength(3);
+        expect(sent[0]).toBe(KEY);
+        expect(svgOf(sent[1])).toBe('<svg viewBox="0 0 144 144"><path d="M0"/><rect width="100%" height="100%" fill="#000" opacity="0.7"/></svg>');
+        expect(sent[2]).toBe(KEY);
+    });
+
+    it("only the deck it is for, and no key that is gone", () => {
+        const { n, sent, send } = setup();
+        void n.show("a", "one", KEY, send);
+        void n.show("b", "two", KEY, send);
+        n.forget("b");
+        sent.length = 0;
+        n.setLevel("two", 0.5);
+        expect(sent).toEqual([]);
+        // A key that appears while it is night is dark from the start
+        void n.show("c", "two", { "full-canvas": KEY }, send);
+        expect(svgOf((sent[0] as Record<string, string>)["full-canvas"])).toContain('opacity="0.5"');
+    });
+
+    it("the bar layout: its colours, and white again by day", () => {
+        const { n, sent, send } = setup();
+        const bar = { title: "Desk", icon: KEY, value: { value: "50%", font: { size: 24 } }, indicator: { value: 50, bar_fill_c: "#ff8800" } };
+        void n.show("d", "deck", bar, send);
+        n.setLevel("deck", 0.5);
+        n.setLevel("deck", 1);
+        expect(sent[0]).toBe(bar);
+        expect(sent[1]).toMatchObject({ title: { value: "Desk", color: "#808080" }, value: { value: "50%", color: "#808080" }, indicator: { value: 50, bar_fill_c: "#804400" } });
+        expect(svgOf((sent[1] as Record<string, string>).icon)).toContain('<g opacity="0.5">');
+        expect(sent[2]).toMatchObject({ title: { color: "#ffffff" }, icon: KEY, indicator: { bar_fill_c: "#ff8800" } });
+        void n.show("d", "deck", bar, send);
+        expect(sent[3]).toBe(bar);
+    });
+});

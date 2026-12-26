@@ -9,6 +9,7 @@ import { globalSettings, saveGlobalSettings } from "../connections";
 import { CoverLights, type CoverLightSettings } from "../cover-light/cover-lights";
 import { ha } from "../ha/connection";
 import { haDevice } from "../ha-device/device";
+import { showKey } from "../night/screen";
 
 type Settings = CoverLightSettings & JsonObject;
 
@@ -27,7 +28,10 @@ export class CoverLightKey extends SingletonAction<Settings> {
     private readonly lights = new CoverLights({
         board: hacPlayers,
         ha,
-        draw: (id, image) => void this.shown.get(id)?.setImage(image),
+        draw: (id, image) => {
+            const key = this.shown.get(id);
+            if (key) void showKey(key, image);
+        },
         save: (id, settings) => void this.shown.get(id)?.setSettings(settings as Settings),
         onActive: () => this.activeChanged(),
     });

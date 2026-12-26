@@ -27,6 +27,7 @@ import { deckEntities } from "../ha-device/device";
 import { slug } from "../ha-device/slug";
 import { ha } from "../ha/connection";
 import { broker } from "../mqtt/connection";
+import { showDial, showKey } from "../night/screen";
 import { renderEventDial } from "../render/event-dial";
 import { renderPublishKey } from "../render/publish-key";
 import { ACCENT, BG } from "../render/svg";
@@ -196,7 +197,7 @@ export class EventAction extends SingletonAction<Settings> {
 
     private feedback(inst: Pick<Instance, "id" | "action" | "settings">, kind: FeedbackKind): void {
         const a = inst.action;
-        const target = a.isDial() ? { setImage: (image?: string) => a.setFeedback({ "full-canvas": image ?? "" }) } : (a as KeyAction<Settings>);
+        const target = { setImage: (image?: string) => (a.isDial() ? showDial(a, { "full-canvas": image ?? "" }) : showKey(a as KeyAction<Settings>, image)) };
         playFeedback(inst.id, target, kind, {
             color: kind === "ok" ? inst.settings.color || ACCENT : undefined,
             background: BG,
@@ -215,7 +216,7 @@ export class EventAction extends SingletonAction<Settings> {
         const image = this.image(inst);
         if (image === inst.lastImage) return;
         inst.lastImage = image;
-        const done = inst.action.isDial() ? inst.action.setFeedback({ "full-canvas": image }) : (inst.action as KeyAction<Settings>).setImage(image);
+        const done = inst.action.isDial() ? showDial(inst.action, { "full-canvas": image }) : showKey(inst.action as KeyAction<Settings>, image);
         void done.catch((e) => streamDeck.logger.warn("[event] drawing failed", e));
     }
 

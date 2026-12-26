@@ -23,6 +23,7 @@ Switch and show your smart home on your Stream Deck: lights, plugs, sensors, sce
 - [The settings: short panel and settings window](#the-settings-short-panel-and-settings-window)
 - [Picking a device](#picking-a-device)
 - [Names, icons and colours](#names-icons-and-colours)
+- [Night mode](#night-mode)
 - [Panorama effects behind the dials](#panorama-effects-behind-the-dials)
 - [Connecting to Home Assistant](#connecting-to-home-assistant)
 - [Connecting to your MQTT broker](#connecting-to-your-mqtt-broker)
@@ -183,6 +184,15 @@ The **Device** field lists what fits the action: lights and switches for the Swi
 - **Icons:** keys show the icon Home Assistant shows for the entity, and it changes with the state as in HA: a cloud or a sun for the weather, a battery's level, a lock open or closed. An icon you set on the entity in HA wins; one you pick on the key wins over that. *How it works:* HA-C asks HA for its icon tables (`frontend/get_icons`) and picks the icon as HA's own frontend does.
 - **Colours:** the colour picker offers 17 standard colours around the colour wheel, your recent colours, a colour wheel with brightness, hex and R/G/B.
 
+## Night mode
+
+With an MQTT broker and **Show Stream Deck in Home Assistant** in Connections, each Stream Deck is a device in Home Assistant with a switch **Night mode** and a number **Night mode brightness** (10–100 %). Switch it from an automation, or with a Switch key of HA-C on that switch.
+
+- It makes HA-C's own keys and dials darker, new messages too. A plugin can't change the deck's own brightness, nor the keys of other plugins.
+- It survives a restart. Switching **Show Stream Deck in Home Assistant** off ends it.
+
+*How it works:* HA-C draws a dark layer over its pictures. Several Stream Decks each have their own night mode.
+
 ## Panorama effects behind the dials
 
 On a Stream Deck +, an effect (particles, matrix rain, Boing ball, Boing globe) can run behind the dials, across all four displays like one picture, also behind the dials of [Music Assistant Controller and X-Air Controller](#works-with-other-plugins-deckbus).
@@ -253,7 +263,7 @@ HA-C works the same without other plugins.
 
 ## Planned
 
-- **More of the deck in Home Assistant:** a night mode, the Panorama as a light.
+- **More of the deck in Home Assistant:** a night mode for all plugins of the family, the Panorama as a light.
 - **Cover colour:** keys that take the colour of what is playing in Music Assistant as their "on" colour.
 
 ## Development

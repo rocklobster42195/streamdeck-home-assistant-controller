@@ -1,7 +1,8 @@
 // The Stream Decks as devices in Home Assistant, over MQTT Discovery (HA-device grill 2026-10-01),
 // each linked to the bridge device "HA-C auf <PC>": an `event` entity per Event key or dial, and a
-// `notify` entity (and one that reports acknowledged messages) once the deck has a Message key. A key is known by its name: the same name on two
-// pages is one entity, a new name a new one. Which keys exist is remembered in the global settings,
+// `notify` entity (and one that reports acknowledged messages) once the deck has a Message key, and
+// the night mode (a switch and its brightness) for every deck with a key of HA-C. A key is known by
+// its name: the same name on two pages is one entity, a new name a new one. Which keys exist is remembered in the global settings,
 // because Stream Deck only tells of those on the current page; one not seen for a long time is
 // dropped, as are configs on the broker that belong to no known key. Knows nothing of Stream Deck.
 import { createHash } from "node:crypto";
@@ -12,10 +13,15 @@ import { slug } from "./slug";
 export type Deck = { id: string; name: string; model: string };
 
 type StoredEvent = { name: string; dial: boolean; seen: number };
+/** Night mode: on or off, and how bright it leaves the keys (in percent). */
+export type NightState = { on: boolean; brightness: number };
+
 /** By deckKey(). */
-export type StoredDecks = Record<string, { name: string; model: string; events: Record<string, StoredEvent>; notifySeen?: number }>;
+export type StoredDecks = Record<string, { name: string; model: string; events: Record<string, StoredEvent>; notifySeen?: number; seen?: number; night?: NightState }>;
 
 const OWNER = "ha-decks";
+const NIGHT_DEFAULT: NightState = { on: false, brightness: 30 };
+const NIGHT_MIN = 10;
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** A key not shown for this long counts as deleted (it comes back when it is shown). */
 export const FORGET_MS = 90 * DAY_MS;
@@ -25,8 +31,13 @@ export const DIAL_EVENT_TYPES = [...KEY_EVENT_TYPES, "rotate_left", "rotate_righ
 
 /** Stream Deck's device id is long and may contain anything: short and safe for topics. */
 export function deckKey(id: string): string {
-    return createHash("sha256").update(id).digest("hex").slice(0, 8);
+    let key = keys.get(id);
+    if (!key) keys.set(id, (key = createHash("sha256").update(id).digest("hex").slice(0, 8)));
+    return key;
 }
+
+/** Asked for with every picture drawn. */
+const keys = new Map<string, string>();
 
 export function deckTopics(nodeId: string, deck: string) {
     return {
@@ -37,6 +48,10 @@ export function deckTopics(nodeId: string, deck: string) {
         // "-" never occurs in a key's slug, so no key can take this place
         acknowledgedConfig: `homeassistant/event/${nodeId}/${deck}-acknowledged/config`,
         acknowledged: `ha-c/${nodeId}/${deck}/acknowledged`,
+        nightConfig: `homeassistant/switch/${nodeId}/${deck}-night/config`,
+        night: `ha-c/${nodeId}/${deck}/night`,
+        brightnessConfig: `homeassistant/number/${nodeId}/${deck}-night_brightness/config`,
+        brightness: `ha-c/${nodeId}/${deck}/night_brightness`,
     };
 }
 
@@ -65,6 +80,8 @@ export class DeckEntities {
     onChange: ((decks: StoredDecks) => void) | undefined;
     /** A message for a deck came in through its notify entity. */
     onNotify: ((deck: string, payload: string) => void) | undefined;
+    /** How bright a deck's keys are, 0 to 1 (1: day). */
+    onNight: ((deck: string, level: number) => void) | undefined;
 
     constructor(private readonly o: DeckEntitiesOptions) {
         o.broker.onState(() => this.sync());
@@ -89,17 +106,30 @@ export class DeckEntities {
             const events = Object.fromEntries(Object.entries(d.events ?? {}).filter(([, e]) => e.seen > oldest));
             const notifySeen = d.notifySeen !== undefined && d.notifySeen > oldest ? d.notifySeen : undefined;
             const shown = this.decks[key];
-            if (!shown && !Object.keys(events).length && notifySeen === undefined) continue;
-            this.decks[key] = { name: shown?.name ?? d.name, model: shown?.model ?? d.model, events: { ...events, ...shown?.events }, notifySeen: shown?.notifySeen ?? notifySeen };
+            const seen = d.seen !== undefined && d.seen > oldest ? d.seen : undefined;
+            if (!shown && seen === undefined && !Object.keys(events).length && notifySeen === undefined) continue;
+            this.decks[key] = { name: shown?.name ?? d.name, model: shown?.model ?? d.model, events: { ...events, ...shown?.events }, notifySeen: shown?.notifySeen ?? notifySeen, seen: shown?.seen ?? seen, night: d.night };
         }
+        this.nightChanged();
         this.sync();
     }
 
     setEnabled(on: boolean): void {
         if (on === this.enabled) return;
         this.enabled = on;
+        this.nightChanged();
         this.sync();
         if (!on) this.each((topic) => this.o.broker.publish(topic, "", { retain: true, qos: 1 }));
+    }
+
+    /** Some key or dial of HA-C is on the deck. */
+    showDeck(deck: Deck): void {
+        const d = this.entry(deck);
+        const isNew = d.seen === undefined;
+        if (d.seen === this.day()) return;
+        d.seen = this.day();
+        this.changed();
+        if (isNew) this.publishNight(deckKey(deck.id));
     }
 
     /** An Event key or dial is on the deck. */
@@ -184,6 +214,8 @@ export class DeckEntities {
     }
 
     private changed(): void {
+        // Before the remembered ones are read, this would replace them
+        if (!this.restored) return;
         // A copy: the store must not see later changes as its own
         this.onChange?.(structuredClone(this.decks));
     }
@@ -193,14 +225,32 @@ export class DeckEntities {
         if (!info || !this.restored) return;
         // Our configs on the broker: those of no known key (or all, while off) are removed
         if (this.o.broker.state === "online" && this.subscribed !== info.nodeId) {
-            for (const topic of [`homeassistant/event/${info.nodeId}/+/config`, `homeassistant/notify/${info.nodeId}/+/config`, `ha-c/${info.nodeId}/+/message`]) this.o.broker.subscribe(topic, OWNER);
+            const configs = ["event", "notify", "switch", "number"].map((c) => `homeassistant/${c}/${info.nodeId}/+/config`);
+            const commands = ["message", "night/set", "night_brightness/set"].map((c) => `ha-c/${info.nodeId}/+/${c}`);
+            for (const topic of [...configs, ...commands]) this.o.broker.subscribe(topic, OWNER);
             this.subscribed = info.nodeId;
         }
         if (!this.active) return;
         for (const [key, d] of Object.entries(this.decks)) {
             for (const s of Object.keys(d.events)) this.publishEvent(key, s);
             this.publishNotify(key);
+            this.publishNight(key);
         }
+    }
+
+    /** Tell the keys how bright they are; off when the user can't change it from HA any more. */
+    private nightChanged(): void {
+        for (const [key, d] of Object.entries(this.decks)) this.onNight?.(key, this.enabled && d.night?.on ? d.night.brightness / 100 : 1);
+    }
+
+    /** A command from HA for the night mode. */
+    private setNight(key: string, change: Partial<NightState>): void {
+        const d = this.decks[key];
+        if (!d) return;
+        d.night = { ...NIGHT_DEFAULT, ...d.night, ...change };
+        this.changed();
+        this.nightChanged();
+        this.publishNightState(key);
     }
 
     /** The config topics of every known key. */
@@ -211,19 +261,25 @@ export class DeckEntities {
             const t = deckTopics(info.nodeId, key);
             for (const s of Object.keys(d.events)) fn(t.eventConfig(s));
             if (d.notifySeen !== undefined) [t.notifyConfig, t.acknowledgedConfig].forEach(fn);
+            if (d.seen !== undefined) [t.nightConfig, t.brightnessConfig].forEach(fn);
         }
     }
 
     private message(topic: string, payload: string, retained: boolean): void {
         const info = this.o.info();
         if (!info) return;
-        const m = new RegExp(`^ha-c/${info.nodeId}/([0-9a-f]+)/message$`).exec(topic);
+        const m = new RegExp(`^ha-c/${info.nodeId}/([0-9a-f]+)/(message|night/set|night_brightness/set)$`).exec(topic);
         if (m) {
             // A retained one is old news, it would come back after every restart
-            if (this.enabled && !retained) this.onNotify?.(m[1], payload);
+            if (!this.enabled || retained) return;
+            if (m[2] === "message") this.onNotify?.(m[1], payload);
+            else if (m[2] === "night/set") {
+                if (payload === "ON" || payload === "OFF") this.setNight(m[1], { on: payload === "ON" });
+            } else if (payload.trim() && Number.isFinite(Number(payload))) this.setNight(m[1], { brightness: Math.min(100, Math.max(NIGHT_MIN, Math.round(Number(payload)))) });
             return;
         }
-        if (!payload || !this.restored || !new RegExp(`^homeassistant/(event|notify)/${info.nodeId}/`).test(topic)) return;
+        // Only those of decks: the bridge has a switch of its own (ha-device.ts)
+        if (!payload || !this.restored || !new RegExp(`^homeassistant/(event|notify|switch|number)/${info.nodeId}/[0-9a-f]{8}([_-][^/]*)?/config$`).test(topic)) return;
         let known = false;
         this.each((t) => (known ||= t === topic));
         if (!this.enabled || !known) this.o.broker.publish(topic, "", { retain: true, qos: 1 });
@@ -252,6 +308,52 @@ export class DeckEntities {
             device: this.device(info, key),
         };
         this.o.broker.publish(t.eventConfig(s), JSON.stringify(config), { retain: true, qos: 1 });
+    }
+
+    private publishNight(key: string): void {
+        const info = this.o.info();
+        const d = this.decks[key];
+        if (!info || d?.seen === undefined || !this.active) return;
+        const t = deckTopics(info.nodeId, key);
+        const id = deckSlug(d.name);
+        const de = info.language.toLowerCase().startsWith("de");
+        const common = { availability_topic: bridgeTopics(info.nodeId).status, device: this.device(info, key) };
+        const night = {
+            name: de ? "Nachtmodus" : "Night mode",
+            unique_id: `${info.nodeId}_${key}-night`,
+            default_entity_id: `switch.${id}_night_mode`,
+            object_id: `${id}_night_mode`,
+            icon: "mdi:weather-night",
+            state_topic: t.night,
+            command_topic: `${t.night}/set`,
+            ...common,
+        };
+        const brightness = {
+            name: de ? "Nachtmodus Helligkeit" : "Night mode brightness",
+            unique_id: `${info.nodeId}_${key}-night_brightness`,
+            default_entity_id: `number.${id}_night_brightness`,
+            object_id: `${id}_night_brightness`,
+            icon: "mdi:brightness-6",
+            min: NIGHT_MIN,
+            max: 100,
+            step: 5,
+            unit_of_measurement: "%",
+            state_topic: t.brightness,
+            command_topic: `${t.brightness}/set`,
+            ...common,
+        };
+        this.o.broker.publish(t.nightConfig, JSON.stringify(night), { retain: true, qos: 1 });
+        this.o.broker.publish(t.brightnessConfig, JSON.stringify(brightness), { retain: true, qos: 1 });
+        this.publishNightState(key);
+    }
+
+    private publishNightState(key: string): void {
+        const info = this.o.info();
+        if (!info || !this.active) return;
+        const t = deckTopics(info.nodeId, key);
+        const { on, brightness } = this.decks[key]?.night ?? NIGHT_DEFAULT;
+        this.o.broker.publish(t.night, on ? "ON" : "OFF", { retain: true, qos: 1 });
+        this.o.broker.publish(t.brightness, String(brightness), { retain: true, qos: 1 });
     }
 
     private publishNotify(key: string): void {

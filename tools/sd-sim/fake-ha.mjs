@@ -3,6 +3,10 @@
 import { createRequire } from "node:module";
 const { WebSocketServer } = createRequire(import.meta.url)("ws");
 
+/** Home Assistant's own icons, as far as the simulators need them. */
+const moving = { closing: "mdi:arrow-down-box", opening: "mdi:arrow-up-box" };
+const ICONS = { cover: { shutter: { default: "mdi:window-shutter-open", state: { closed: "mdi:window-shutter", ...moving } }, garage: { default: "mdi:garage-open", state: { closed: "mdi:garage", ...moving } } } };
+
 /** `onCall({ domain, service, id, data })` lets a test move its devices; `admin: false`: the token may not use events. */
 export async function fakeHa(entities, onCall = () => {}, { admin = true } = {}) {
     const calls = [];
@@ -26,7 +30,7 @@ export async function fakeHa(entities, onCall = () => {}, { admin = true } = {})
                 }
                 if (msg.type === "fire_event") fired.push([msg.event_type, msg.event_data]);
                 if (msg.type === "subscribe_events") (ws.follows ??= new Map()).set(msg.id, msg.event_type);
-                const result = msg.type === "get_config" ? { unit_system: { temperature: "°F" } } : msg.type.endsWith("/list") ? [] : msg.type.startsWith("frontend/") ? { resources: {} } : null;
+                const result = msg.type === "get_config" ? { unit_system: { temperature: "°F" } } : msg.type.endsWith("/list") ? [] : msg.type === "frontend/get_icons" && msg.category === "entity_component" ? { resources: ICONS } : msg.type.startsWith("frontend/") ? { resources: {} } : null;
                 if (msg.type === "call_service") calls.push(`${msg.domain}.${msg.service} ${msg.target?.entity_id}`);
                 send({ id: msg.id, type: "result", success: true, result });
                 if (msg.type === "call_service") onCall({ domain: msg.domain, service: msg.service, id: msg.target?.entity_id, data: msg.service_data ?? {} });

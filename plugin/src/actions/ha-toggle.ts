@@ -8,6 +8,7 @@ import { CoverPositions } from "../ha/cover-positions";
 import { CoverMotion, stoppable } from "../ha/covers";
 import { haMoving, haSwitchService, haSwitchState, movesSlowly, opensUp } from "../ha/entities";
 import type { SwitchState } from "../mqtt/switch-state";
+import { transitions } from "../transition/shared";
 
 const CONFIRM_MS = 3000;
 
@@ -19,6 +20,14 @@ ha.onEntities((entities) => {
     covers.track(entities);
     coverPositions.track(entities);
 });
+
+/** For a key: how far a cover is open (0–100, moving on between reports), and whether it moves; undefined without a position. */
+export function coverNow(entityId: string): { position: number; moving: boolean } | undefined {
+    if (!entityId.startsWith("cover.")) return undefined;
+    const ride = coverPositions.ride(entityId);
+    const position = transitions.enabled ? ride.position() : ride.known;
+    return position === undefined ? undefined : { position, moving: covers.moving(entityId) || ride.arriving };
+}
 
 export class HaToggle {
     private readonly optimistic = new OptimisticStore<{ state: SwitchState }>();
@@ -62,6 +71,7 @@ export class HaToggle {
             if (!ha.connection) return false;
             streamDeck.logger.info(`[ha] cover.stop_cover ${entityId}`);
             this.optimistic.clear(id);
+            coverPositions.aim(entityId, undefined);
             void ha.call("cover", "stop_cover", entityId).then(done);
             return true;
         }
@@ -69,9 +79,12 @@ export class HaToggle {
         const call = haSwitchService(entityId, turnOn);
         if (!call || !ha.connection) return false;
         streamDeck.logger.info(`[ha] ${call.domain}.${call.service} ${entityId}`);
+        const cover = call.domain === "cover";
+        if (cover) coverPositions.aim(entityId, turnOn ? 100 : 0);
         void ha.call(call.domain, call.service, entityId).then((ok) => {
             done?.(ok);
             if (ok) return;
+            if (cover) coverPositions.aim(entityId, undefined);
             this.optimistic.clear(id);
             this.redraw(id);
         });

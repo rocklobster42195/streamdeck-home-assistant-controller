@@ -16,9 +16,11 @@ import { ACCENT } from "../render/svg";
 import { renderArmedKey } from "../render/armed-key";
 import { pulseAt, renderKeyHint, renderSwitchKey } from "../render/switch-key";
 import { optionalLine } from "../ha/lines";
-import { livingOff } from "../transition/living";
+import { livingOff, livingPosition } from "../transition/living";
+import { transitions } from "../transition/shared";
+import { atPosition } from "../transition/transition";
 import { Armed } from "./armed";
-import { HaToggle } from "./ha-toggle";
+import { coverNow, HaToggle } from "./ha-toggle";
 import { Toggle } from "./toggle";
 import { TopicKey, type KeyInstance, type TopicKeySettings } from "./topic-key";
 
@@ -191,17 +193,23 @@ export class SwitchKey extends TopicKey<SwitchKeySettings> {
         const iconOff = mdiPath(s.iconOff) ?? livingOff(mdiPath(s.iconOn)) ?? mdiPath(s.iconOn) ?? haOff ?? mdiLightbulbOutline;
         if (this.armed.has(inst.id)) return renderArmedKey(state === "on" ? iconOn : iconOff, colorOn, t("key.press_again"));
         const moving = this.movingFor(inst);
-        return renderSwitchKey({
+        const cover = fromHa && !this.isOffline(inst) ? coverNow(s.entityId ?? "") : undefined;
+        const living = cover !== undefined && transitions.enabled && livingPosition(iconOff, iconOn) !== undefined;
+        const name = this.label(inst, fromHa ? haName(e) : undefined);
+        const image = renderSwitchKey({
             state,
-            pulse: moving === undefined ? undefined : pulseAt(moving),
+            // An icon that moves along needs no pulse
+            pulse: moving === undefined || (living && cover.moving) ? undefined : pulseAt(moving),
             offline: this.isOffline(inst),
             iconOn,
             iconOff,
             colorOn,
             colorOff: s.colorOff && s.colorOff !== "auto" ? s.colorOff : undefined,
-            label: this.label(inst, fromHa ? haName(e) : undefined),
+            // On its way, how far it is takes the name's place
+            label: name && cover?.moving ? `${Math.round(cover.position)} %` : name,
             value: value ? `${value.text ?? "–"}${value.unit ? ` ${value.unit}` : ""}` : undefined,
             colorCaption: s.colorCaption === true,
         });
+        return living ? atPosition(image, iconOff, iconOn, cover.position / 100) : image;
     }
 }

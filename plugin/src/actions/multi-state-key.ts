@@ -1,6 +1,6 @@
 // Multi-state key: steps through a list of values (fan off → 1 → 2 → 3, a mode, a scene list)
 // and shows the current one with its own name, icon and colour: the options of an HA select
-// (select_option), the positions of a cover (the state it left pulses while it moves, a press then stops
+// (select_option), the positions of a cover (while it moves, its icon and a number show how far it is; a press then stops
 // it), or values sent to an MQTT topic. The next state shows at once and goes back if
 // the device doesn't confirm within 3 s.
 import streamDeck, { action } from "@elgato/streamdeck";
@@ -10,7 +10,7 @@ import { mdiPath } from "@rocklobster42195/streamdeck-kit/mdi";
 import { mdiFan, mdiFormatListNumbered } from "@mdi/js";
 import type { HassEntity } from "home-assistant-js-websocket";
 import { ha } from "../ha/connection";
-import { coverCall, coverIndex, coverText, stoppable } from "../ha/covers";
+import { coverCall, coverIndex, coverPosition, coverText, stoppable } from "../ha/covers";
 import { domainOf, haName, haSelectService, opensUp } from "../ha/entities";
 import { haIconPath } from "../ha/icons";
 import { broker } from "../mqtt/connection";
@@ -20,7 +20,10 @@ import { ACCENT, dimmed } from "../render/svg";
 import { renderArmedKey } from "../render/armed-key";
 import { pulseAt, renderKeyHint } from "../render/switch-key";
 import { Armed } from "./armed";
-import { coverPositions, covers } from "./ha-toggle";
+import { livingPosition } from "../transition/living";
+import { transitions } from "../transition/shared";
+import { atPosition } from "../transition/transition";
+import { coverNow, coverPositions, covers } from "./ha-toggle";
 import { TopicKey, type KeyInstance, type TopicKeySettings } from "./topic-key";
 
 export type MultiStateKeySettings = TopicKeySettings & {
@@ -65,7 +68,7 @@ export class MultiStateKey extends TopicKey<MultiStateKeySettings> {
 
     constructor() {
         super("multi-state");
-        coverPositions.onSettled((id) => {
+        coverPositions.onChange((id) => {
             for (const inst of this.instances.values()) if (this.isCover(inst) && inst.settings.entityId === id) this.render(inst);
         });
     }
@@ -171,9 +174,14 @@ export class MultiStateKey extends TopicKey<MultiStateKeySettings> {
             const call = next >= 0 && s.entityId ? (cover ? coverCall(options[next].value) : haSelectService(s.entityId, options[next].value)) : undefined;
             if (!call) return this.feedback(inst, "alert");
             streamDeck.logger.info(`[ha] ${call.domain}.${call.service} ${s.entityId} ${options[next].value}`);
-            if (cover) this.targets.set(inst.id, { index: next, at: Date.now(), moved: false, done: false });
+            if (cover) {
+                this.targets.set(inst.id, { index: next, at: Date.now(), moved: false, done: false });
+                const { value } = options[next];
+                coverPositions.aim(s.entityId!, value === "open" ? 100 : value === "closed" ? 0 : coverPosition(value));
+            }
             void ha.call(call.domain, call.service, s.entityId!, call.data).then((ok) => {
                 if (ok) return;
+                if (cover) coverPositions.aim(s.entityId!, undefined);
                 this.optimistic.clear(inst.id);
                 this.render(inst);
                 this.feedback(inst, "alert");
@@ -200,6 +208,7 @@ export class MultiStateKey extends TopicKey<MultiStateKeySettings> {
         const entityId = inst.settings.entityId!;
         streamDeck.logger.info(`[ha] cover.stop_cover ${entityId}`);
         this.optimistic.clear(inst.id);
+        coverPositions.aim(entityId, undefined);
         void ha.call("cover", "stop_cover", entityId).then((ok) => (ok ? undefined : this.feedback(inst, "alert")));
         this.render(inst);
     }
@@ -236,15 +245,21 @@ export class MultiStateKey extends TopicKey<MultiStateKeySettings> {
         const color = o?.color || (between ? "#c8c8cc" : ACCENT);
         const icon = mdiPath(o?.icon) ?? mdiPath(options.find((x) => x.icon)?.icon) ?? (fromHa ? haIconPath(this.entity(inst), [], coverEnd) : undefined) ?? mdiFan;
         if (this.armed.has(inst.id)) return renderArmedKey(icon, color, t("key.press_again"));
-        return renderMultiStateKey({
-            index: between ? options.length : index,
+        // On its way a cover shows how far it is: as a number, and the icon moves along if it can (it pulses otherwise)
+        const now = this.isCover(inst) && !this.isOffline(inst) ? coverNow(s.entityId ?? "") : undefined;
+        const percent = now?.moving ? `${Math.round(now.position)} %` : undefined;
+        const ends = (["closed", "open"] as const).map((end) => haIconPath(this.entity(inst), [], end) ?? "");
+        const living = now !== undefined && transitions.enabled && ends.includes(icon) && livingPosition(ends[0], ends[1]) !== undefined;
+        const image = renderMultiStateKey({
+            index: between || percent ? options.length : index,
             count: options.length,
             icon,
-            color: since === undefined ? color : dimmed(color, pulseAt(Date.now() - since)),
-            text: o ? o.label?.trim() || (fromHa && this.entity(inst) ? ha.stateText(this.entity(inst)!, o.value) : o.value) : between || s.label?.trim() || readable(fromHa ? (this.entity(inst) && ha.stateText(this.entity(inst)!)) : readValue(this.payload(s.stateTopic), s.field)) || (fromHa ? haName(this.entity(inst)) : undefined),
+            color: since === undefined || (living && now.moving) ? color : dimmed(color, pulseAt(Date.now() - since)),
+            text: percent ?? (o ? o.label?.trim() || (fromHa && this.entity(inst) ? ha.stateText(this.entity(inst)!, o.value) : o.value) : between || s.label?.trim() || readable(fromHa ? (this.entity(inst) && ha.stateText(this.entity(inst)!)) : readValue(this.payload(s.stateTopic), s.field)) || (fromHa ? haName(this.entity(inst)) : undefined)),
             offline: this.isOffline(inst),
             colorCaption: s.colorCaption === true,
         });
+        return living ? atPosition(image, ends[0], ends[1], now.position / 100) : image;
     }
 }
 

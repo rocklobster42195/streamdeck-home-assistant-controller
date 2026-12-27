@@ -8,15 +8,16 @@ All notable changes to the Home Assistant Controller are documented here.
 - **Icons move when their state changes** on the Switch, Value and Multi-state keys. Well-known ones move themselves: a lamp grows its rays, a lock's shackle swings open, a garage door and a shutter roll up, a fan spins, a switch's knob slides, a door and a window open. Every other icon zooms through to the next. Colours, frame and texts fade along. "Animations" in the settings window (Advanced) switches it off for all keys and dials.
 - **Switch key: "Animated icons"** in the settings window (Appearance): a click sets the pair for on and off, pointing at one plays it.
 - **Slider dial: a blind on its way** keeps the position you asked for, with where it is now under it, until it has arrived. Before, the dial jumped back to the reported position after 3 seconds. Moved by a wall switch, it shows where the blind is, with a pulsing icon.
+- **Switch and Multi-state keys on a blind show how far it is** while it moves: a number that counts along, and the shutter, garage door or window in the icon moves with it. Partly open, the icon stays partly open. Other icons pulse.
 - **Slider dial: the gauge glides** to a value that changes elsewhere, e.g. a lamp switched by an automation. While you turn, it follows at once.
 
 ### Changed
 - **Slider dial: a thermostat's large number is the setpoint in every look**, the room temperature stands small beside it. Before, half circle, ring and pie showed them the other way round. Every look fills up to the room temperature, with a white handle (half circle: a pointer) on the setpoint; the open ring filled up to the setpoint before.
-- **While a lock or cover moves, the key still shows the state it comes from**, pulsing, and changes with the animation once it has arrived. Before, it already showed where it was going. On the Multi-state key this includes the state's name.
+- **While a lock or a cover without a position moves, the key still shows the state it comes from**, pulsing, and changes with the animation once it has arrived. Before, it already showed where it was going.
 - **Switch key: with only an icon for on chosen, off gets the matching one** where there is a pair (a lit bulb and a dark one, an open garage and a closed one). Before, both looked the same.
 
 ### Fixed
-- **Multi-state key on a blind:** moved from a position that is none of the key's states, it showed "Opening" with a question mark. Now it keeps the position it started from, pulsing, until it has arrived. It also no longer takes a command for the position, as Homematic blinds report it.
+- **Multi-state key on a blind:** moved from a position that is none of the key's states, it showed "Opening" with a question mark. Now it shows how far it is. It also no longer takes a command for the position, as Homematic blinds report it.
 - **OpenDeck** (Stream Deck software for Linux): the settings now show the connection status and the device lists. Before, they stayed on "connecting…" with empty lists.
 
 ## [0.1.2-beta.1] — 2026-12-26

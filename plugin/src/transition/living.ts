@@ -181,6 +181,17 @@ export function livingOff(on: string | undefined): string | undefined {
     return LIVING.find(([off, o]) => o === on && off !== on)?.[0];
 }
 
+/** Pairs that show how far something is open. */
+const POSITIONS = new Set([mdiGarageOpen, mdiWindowShutterOpen, mdiDoorOpen, mdiWindowOpenVariant]);
+/** The way back through easeInOut: a position is no movement, half open looks half open. */
+const uneased = (p: number) => (p < 0.5 ? Math.cbrt(p / 4) : 1 - Math.cbrt(2 * (1 - p)) / 2);
+
+/** An icon that shows how far it is open, `v` from 0 to 1; undefined when the two are no such pair. */
+export function livingPosition(closed: string, open: string): Draw | undefined {
+    const draw = POSITIONS.has(open) ? LIVING.find(([off, on]) => off === closed && on === open)?.[2] : undefined;
+    return draw && ((v, c) => draw(uneased(clamp(v)), c));
+}
+
 /** How one icon turns into the other, `p` from 0 to 1; undefined when they aren't a pair that knows how. */
 export function livingIcon(from: string, to: string): Draw | undefined {
     for (const [off, on, draw] of LIVING) {

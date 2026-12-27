@@ -1,9 +1,9 @@
-import { mdiAccount, mdiGarage, mdiGarageOpen, mdiHeart, mdiLock, mdiLockOpenVariant } from "@mdi/js";
+import { mdiAccount, mdiGarage, mdiGarageOpen, mdiHeart, mdiLock, mdiLockOpenVariant, mdiWindowShutter, mdiWindowShutterOpen } from "@mdi/js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderSwitchKey } from "../render/switch-key";
 import { mdiPath } from "@rocklobster42195/streamdeck-kit/mdi";
 import { LIVING_CHOICES, livingIcon, livingOff } from "./living";
-import { between, takeApart, Transitions, transitionMs } from "./transition";
+import { atPosition, between, takeApart, Transitions, transitionMs } from "./transition";
 
 const key = (on: boolean, iconOff = mdiAccount, iconOn = mdiHeart, value?: string) => renderSwitchKey({ state: on ? "on" : "off", offline: false, iconOn, iconOff, colorOn: "#ff8800", label: "Desk", value });
 const svg = (uri: string) => Buffer.from(uri.split(",")[1], "base64").toString();
@@ -115,5 +115,14 @@ describe("Transitions", () => {
         t.forget("k");
         vi.advanceTimersByTime(1000);
         expect(drawn).toHaveLength(n);
+    });
+    it("a lock can't show how far, a shutter can; at its ends it stays the icon", () => {
+        const lock = key(true, mdiLock, mdiLockOpenVariant);
+        expect(atPosition(lock, mdiLock, mdiLockOpenVariant, 0.5)).toBe(lock);
+        const shutter = key(true, mdiWindowShutter, mdiWindowShutterOpen);
+        expect(atPosition(shutter, mdiWindowShutter, mdiWindowShutterOpen, 1)).toBe(shutter);
+        const [a, b] = [0.3, 0.7].map((p) => atPosition(shutter, mdiWindowShutter, mdiWindowShutterOpen, p));
+        expect(a).not.toBe(b);
+        expect(a).not.toBe(shutter);
     });
 });

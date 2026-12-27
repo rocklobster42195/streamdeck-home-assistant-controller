@@ -4,7 +4,7 @@
 // path in them, so the key renderers know nothing of it. Knows nothing of Stream Deck or Home
 // Assistant, to move into the kit later.
 import { FrameTicker } from "@rocklobster42195/streamdeck-kit";
-import { livingIcon } from "./living";
+import { livingIcon, livingPosition } from "./living";
 
 const LIVING_MS = 500;
 const ZOOM_MS = 350;
@@ -87,6 +87,17 @@ export function between(from: Parsed, to: Parsed, p: number): string {
     }
     const svg = `${to.open}${from.rest}<g opacity="${n(p)}">${to.rest}</g>${icon}</svg>`;
     return SVG + Buffer.from(svg).toString("base64");
+}
+
+/** The picture with its icon as far open as `position` (0–1); unchanged when its icons can't show that. */
+export function atPosition(image: string, closed: string, open: string, position: number): string {
+    const draw = livingPosition(closed, open);
+    // At its ends it is the icon itself
+    const parts = draw && position > 0 && position < 1 ? takeApart(image) : undefined;
+    if (!draw || !parts?.icon) return image;
+    const { x, y, scale, opacity, color } = parts.icon;
+    const icon = `<g opacity="${n(opacity)}" transform="translate(${n(x)} ${n(y)}) scale(${n(scale)})">${draw(position, color)}</g>`;
+    return SVG + Buffer.from(`${parts.open}${parts.rest}${icon}</svg>`).toString("base64");
 }
 
 type Key = {

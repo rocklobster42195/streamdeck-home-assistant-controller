@@ -1,27 +1,49 @@
-// Where every cover really is, without Stream Deck: Home Assistant's reports without the commands
-// some integrations report as positions (see cover-ride.ts). For keys that show a cover's state.
+// Where every cover is and where it was sent, without Stream Deck: one CoverRide per cover (see
+// cover-ride.ts), shared by all keys and dials, so that a dial knows the target of a key's press and
+// neither takes a command for a position.
 import type { HassEntities, HassEntity } from "home-assistant-js-websocket";
 import { CoverRide } from "./cover-ride";
 
-/** A little longer than a doubtful report takes to count. */
-const RECHECK_MS = 1600;
+const POLL_MS = 200;
 
 const positionOf = (e: HassEntity): number | undefined => (typeof e.attributes.current_position === "number" ? e.attributes.current_position : undefined);
 
 export class CoverPositions {
     private readonly rides = new Map<string, CoverRide>();
-    private readonly timers = new Map<string, ReturnType<typeof setTimeout>>();
+    private readonly entities = new Map<string, HassEntity>();
     private readonly listeners: ((id: string) => void)[] = [];
+    private timer?: ReturnType<typeof setInterval>;
 
     constructor(private readonly now: () => number = Date.now) {}
 
     track(entities: HassEntities): void {
-        for (const id in entities) if (id.startsWith("cover.")) this.report(entities[id]);
+        for (const id in entities) {
+            if (!id.startsWith("cover.") || this.entities.get(id) === entities[id]) continue;
+            this.entities.set(id, entities[id]);
+            this.report(id);
+        }
+        this.poll();
     }
 
-    /** Called when a cover's position turned out to be true without another report. */
-    onSettled(listener: (id: string) => void): void {
+    /** Called when something changed without a report from HA: a new target, one given up, a position that turned out to be true. */
+    onChange(listener: (id: string) => void): void {
         this.listeners.push(listener);
+    }
+
+    ride(id: string): CoverRide {
+        let ride = this.rides.get(id);
+        if (!ride) this.rides.set(id, (ride = new CoverRide(this.now)));
+        return ride;
+    }
+
+    /** A key or dial sent it to a position; undefined: stopped it, or HA refused. */
+    aim(id: string, position: number | undefined): void {
+        // Without a position there is no way to tell when it has arrived
+        if (position !== undefined && this.ride(id).known === undefined) return;
+        if (position === undefined) this.ride(id).drop();
+        else this.ride(id).aim(position);
+        this.changed(id);
+        this.poll();
     }
 
     /** It has stopped, but where is not certain yet. */
@@ -37,19 +59,29 @@ export class CoverPositions {
         return { ...e, state: standing ? (ride.known === 0 ? "closed" : "open") : e.state, attributes: { ...e.attributes, current_position: ride.known } };
     }
 
-    private report(e: HassEntity): void {
-        const id = e.entity_id;
-        let ride = this.rides.get(id);
-        if (!ride) this.rides.set(id, (ride = new CoverRide(this.now)));
-        const moving = e.state === "opening" || e.state === "closing";
-        ride.report({ position: positionOf(e), state: e.state, moving });
-        clearTimeout(this.timers.get(id));
-        this.timers.delete(id);
-        if (!ride.doubtful || moving) return;
-        const timer = setTimeout(() => {
-            this.report(e);
-            for (const l of this.listeners) l(id);
-        }, RECHECK_MS);
-        this.timers.set(id, timer);
+    private report(id: string): void {
+        const e = this.entities.get(id)!;
+        this.ride(id).report({ position: positionOf(e), state: e.state, moving: e.state === "opening" || e.state === "closing" });
+    }
+
+    private changed(id: string): void {
+        for (const l of this.listeners) l(id);
+    }
+
+    /** While something is open (a target, a doubtful report), time alone can settle it. */
+    private poll(): void {
+        const open = () => [...this.rides].filter(([, r]) => r.target !== undefined || r.doubtful);
+        if (this.timer || !open().length) return;
+        this.timer = setInterval(() => {
+            for (const [id, ride] of open()) {
+                if (!this.entities.has(id)) continue;
+                const { target, doubtful } = ride;
+                this.report(id);
+                if (ride.target !== target || ride.doubtful !== doubtful) this.changed(id);
+            }
+            if (open().length) return;
+            clearInterval(this.timer);
+            this.timer = undefined;
+        }, POLL_MS);
     }
 }

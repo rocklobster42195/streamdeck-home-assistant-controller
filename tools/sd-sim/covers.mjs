@@ -57,9 +57,12 @@ try {
     // Switch key: open, stop, close, stop, open again
     sim.press(key);
     await sim.sleep(700);
+    check("Switch: on its way it shows how far it is instead of its name", /[1-9]\d? %/.test(text(key)) && !text(key).includes("Rollladen"));
+    await sim.snapshot(out, "0-switch-on-the-way");
     sim.press(key);
     await sim.sleep(400);
     const stopped = pos["cover.a"];
+    check("Switch: stopped on the way, the shutter in the icon is as far open", /<g opacity="1" transform="translate\([^)]*\) scale\([^)]*\)"><path[^>]*\/><rect/.test(text(key)));
     check("a press while it opens stops it", ha.count("cover.stop_cover cover.a") === 1 && !("cover.a" in goal) && stopped > 0 && stopped < 100, `at ${stopped} %`);
     sim.press(key);
     await sim.sleep(300);
@@ -102,11 +105,13 @@ try {
         await sim.sleep(100);
         frames.add(sim.state.slots.get(multi).image);
     }
-    check("Multi-state: closed goes on to open, with a pulsing icon", ha.count("cover.open_cover cover.b") === 1 && frames.size > 5 && text(multi).includes("Closed"), `${frames.size} pictures`);
+    const percents = [...frames].map((f) => Number(/>(\d+) %</.exec(Buffer.from(f.split(",")[1], "base64").toString())?.[1] ?? NaN)).filter((x) => !Number.isNaN(x));
+    check("Multi-state: closed goes on to open, counting up", ha.count("cover.open_cover cover.b") === 1 && percents.length > 5 && percents.every((x, i) => i === 0 || x >= percents[i - 1]) && percents.at(-1) > 20, percents.join(","));
     await until("cover.b", 100);
     sim.press(multi);
     await sim.sleep(700);
-    check("then to 50 %; on the way it still shows open", ha.count("cover.set_cover_position cover.b") === 1 && text(multi).includes("Open"));
+    check("then to 50 %; on the way it shows how far it is", ha.count("cover.set_cover_position cover.b") === 1 && /[5-9]\d %/.test(text(multi)) && !text(multi).includes("Half"));
+    const halfway = text(multi);
     await until("cover.b", 50);
     await sim.sleep(700);
     const still = sim.state.slots.get(multi).image;
@@ -134,7 +139,7 @@ try {
     ha.set("cover.b", "opening", { current_position: 36 });
     await sim.sleep(500);
     const way = text(multi);
-    check("between the states it keeps where it stood while it moves on", [between, echo, way].every((x) => x.includes("35 %") && !x.includes("Half") && !/opening/i.test(x)), [between, echo, way].map((x) => [...x.matchAll(/>([^<>]+)<\/text/g)].map((m) => m[1]).join("/")).join("  "));
+    check("moved from between the states it shows where it is, not the command", [between, echo].every((x) => x.includes("35 %")) && /[34]\d %/.test(way) && !/half|opening/i.test(way) && halfway !== way, [between, echo, way].map((x) => [...x.matchAll(/>([^<>]+)<\/text/g)].map((m) => m[1]).join("/")).join("  "));
     await sim.snapshot(out, "4-between");
     pos["cover.b"] = 100;
     stand("cover.b");
@@ -155,7 +160,8 @@ try {
     pos["cover.d"] = 0;
     stand("cover.d");
     await sim.sleep(500);
-    for (const d of dials) sim.rotate(d, 7);
+    // One is turned; the others know the target too
+    sim.rotate(dials[0], 7);
     const seen = new Set();
     for (let i = 0; i < 9; i++) {
         await sim.sleep(100);

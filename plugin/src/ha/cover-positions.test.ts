@@ -10,7 +10,7 @@ describe("CoverPositions", () => {
         try {
             const c = new CoverPositions();
             const settled = vi.fn();
-            c.onSettled(settled);
+            c.onChange(settled);
             const say = (state: string, p: number) => {
                 const e = cover(state, p);
                 c.track({ "cover.a": e });
@@ -34,6 +34,24 @@ describe("CoverPositions", () => {
             expect(settled).toHaveBeenCalledWith("cover.a");
             expect(c.arriving("cover.a")).toBe(false);
             expect(c.real(stopped)).toBe(stopped);
+        } finally {
+            vi.useRealTimers();
+        }
+    });
+    it("a target is shared, and given up without news from HA", () => {
+        vi.useFakeTimers();
+        try {
+            const c = new CoverPositions();
+            const changed = vi.fn();
+            c.onChange(changed);
+            c.track({ "cover.a": cover("open", 80) });
+            c.aim("cover.a", 20);
+            expect(c.ride("cover.a").target).toBe(20);
+            expect(changed).toHaveBeenCalledTimes(1);
+            vi.advanceTimersByTime(11_000);
+            expect(c.ride("cover.a").target).toBeUndefined();
+            expect(changed).toHaveBeenCalledTimes(2);
+            expect(vi.getTimerCount()).toBe(0);
         } finally {
             vi.useRealTimers();
         }

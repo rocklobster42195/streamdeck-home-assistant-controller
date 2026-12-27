@@ -23,7 +23,7 @@ import { mdiKnob } from "@mdi/js";
 import type { HassEntity } from "home-assistant-js-websocket";
 import { ha } from "../ha/connection";
 import { haDial, modeCall, nextMode, type HaDial } from "../ha/dial";
-import { CoverRide, type CoverSpeed } from "../ha/cover-ride";
+import type { CoverRide } from "../ha/cover-ride";
 import { Accelerator } from "../ha/acceleration";
 import { DialMode } from "../ha/dial-mode";
 import { activeEffect, effectCall, effectList, isSnapshot, levelCall, levelSpec, lightColor, lightHs, lightInfo, lightLevels, lightSnapshot, snapshotCall, type HaCall, type LightLevel } from "../ha/light";
@@ -43,7 +43,7 @@ import { BAR_LAYOUT, barValue, renderSliderBar, type SliderBarFeedback } from ".
 import { renderSliderAsk, renderSliderDial, renderSliderMessage, type SliderView } from "../render/slider-dial";
 import { pressListenTopic, pressState, runPress, type PressSettings } from "./press-action";
 import { Armed } from "./armed";
-import { covers, HaToggle } from "./ha-toggle";
+import { coverPositions, covers, HaToggle } from "./ha-toggle";
 import { Toggle } from "./toggle";
 import { keyLabel, sourceOf, type SourceSettings } from "../source";
 import { localNumber } from "../format";
@@ -123,8 +123,7 @@ type Instance = {
     /** The gauge's two values, gliding: what is set, and how far it is filled. */
     setNeedle: Needle;
     fillNeedle: Needle;
-    /** A cover on its way (its target until it has arrived), and since when it moves. */
-    ride: CoverRide;
+    /** Since when its cover moves. */
     movingSince?: number;
     /** The strip layout set last; undefined: the manifest's, our canvas. */
     layout?: string;
@@ -158,8 +157,6 @@ const KELVIN_PACE = 8;
 const LONG_PUSH_MS = 500;
 /** A picture this often while the gauge glides; a moving cover and its pulsing icon need fewer. */
 const GLIDE_FRAME_MS = 40;
-/** How fast each cover moves, learned while it does; shared by all dials and pages. */
-const coverSpeeds = new Map<string, CoverSpeed>();
 const SLOW_FRAME_MS = 100;
 const LEVEL_NAMES: Record<LightLevel, string> = { kelvin: "dial.kelvin", hue: "dial.hue", saturation: "dial.saturation", effect: "dial.effect" };
 
@@ -192,6 +189,9 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
         });
         ha.onState(() => {
             for (const inst of this.instances.values()) this.render(inst);
+        });
+        coverPositions.onChange((id) => {
+            for (const inst of this.instances.values()) if (this.isCover(inst) && inst.settings.entityId === id) this.render(inst);
         });
         ha.onIcons(() => {
             for (const inst of this.instances.values()) this.render(inst);
@@ -273,7 +273,6 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
             drawnAt: 0,
             setNeedle: new Needle(),
             fillNeedle: new Needle(),
-            ride: coverRide(ev.payload.settings.entityId),
             timers: [],
             device: ev.action.device.id,
             column: (ev.payload as { coordinates?: { column: number } }).coordinates?.column ?? 0,
@@ -319,10 +318,7 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
     override onDidReceiveSettings(ev: DidReceiveSettingsEvent<SliderDialSettings>): void {
         const inst = this.instances.get(ev.action.id);
         if (!inst) return;
-        if (ev.payload.settings.entityId !== inst.settings.entityId) {
-            inst.ride = coverRide(ev.payload.settings.entityId);
-            inst.movingSince = undefined;
-        }
+        if (ev.payload.settings.entityId !== inst.settings.entityId) inst.movingSince = undefined;
         inst.settings = ev.payload.settings;
         this.listen(inst);
         panoramaRows.changed(inst.id);
@@ -362,7 +358,7 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
     /** Show the value at once and send it. */
     private moveTo(inst: Instance, value: number): void {
         this.optimistic.set(inst.id, { value }, CONFIRM_MS);
-        if (this.isCover(inst)) inst.ride.aim(value);
+        if (this.isCover(inst)) coverPositions.aim(inst.settings.entityId!, value);
         inst.sender.push(value);
         inst.adjustingUntil = Date.now() + ADJUST_MS;
         // Redraw when turning counts as over, and when an unconfirmed value runs out
@@ -523,20 +519,17 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
         this.render(inst);
     }
 
-    /** Switch the entity, or stop a moving cover; a cover sent up or down this way has a target too. */
+    /** Switch the entity, or stop a moving cover; the value turned to before no longer counts for a cover. */
     private pushEntity(inst: Instance): boolean {
         const entityId = inst.settings.entityId!;
-        const next = this.haToggle.next(inst.id, entityId);
-        const pushed = this.haToggle.press(inst.id, entityId, (ok) => {
-            if (ok) return;
-            inst.ride.drop();
-            this.render(inst);
-        });
-        if (!pushed || !this.isCover(inst)) return pushed;
-        this.optimistic.clear(inst.id);
-        if (next === "stop") inst.ride.drop();
-        else if (this.dial(inst)?.value !== undefined) inst.ride.aim(next === "on" ? 100 : 0);
-        return true;
+        const pushed = this.haToggle.press(inst.id, entityId);
+        if (pushed && this.isCover(inst)) this.optimistic.clear(inst.id);
+        return pushed;
+    }
+
+    /** The dial's cover on its way: its target until it has arrived, and where it is. */
+    private ride(inst: Instance): CoverRide | undefined {
+        return this.isCover(inst) ? coverPositions.ride(inst.settings.entityId!) : undefined;
     }
 
     private isCover(inst: Instance): boolean {
@@ -553,7 +546,7 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
                 if (ok) return;
                 // Refused: back to the reported value, with an alert
                 this.optimistic.clear(id);
-                inst.ride.drop();
+                if (this.isCover(inst)) coverPositions.aim(inst.settings.entityId!, undefined);
                 this.alert(inst);
             });
         }
@@ -580,10 +573,11 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
 
     /** The setpoint: a cover's target until it has arrived, the one just set while unconfirmed, else the reported one. */
     private setpoint(inst: Instance): number | undefined {
-        if (this.isCover(inst) && inst.ride.target !== undefined) return inst.ride.target;
+        const ride = this.ride(inst);
+        if (ride?.target !== undefined) return ride.target;
         const s = inst.settings;
         const reported = this.fromHa(inst) ? this.dial(inst)?.value : shownValue(this.payload(s.stateTopic), s.field).number;
-        const known = this.isCover(inst) && reported !== undefined ? (inst.ride.known ?? reported) : reported;
+        const known = reported === undefined ? undefined : (ride?.known ?? reported);
         return this.optimistic.apply(inst.id, { value: known }).value;
     }
 
@@ -647,10 +641,7 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
         inst.seen = this.fromHa(inst) ? ha.entities[inst.settings.entityId ?? ""] : undefined;
         inst.mode.setLevels(this.isLight(inst) ? lightLevels(inst.seen) : []);
         inst.drawnAt = Date.now();
-        if (!this.isCover(inst)) {
-            inst.ride.drop();
-            inst.movingSince = undefined;
-        }
+        if (!this.isCover(inst)) inst.movingSince = undefined;
         const picture = this.image(inst);
         if (this.animating(inst)) this.frames.run(inst.id, () => this.frame(inst));
         const image = typeof picture === "string" ? picture : JSON.stringify(picture);
@@ -662,7 +653,8 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
 
     /** Whether the picture changes by itself: the gauge glides, or a cover is on its way. */
     private animating(inst: Instance): boolean {
-        return inst.setNeedle.moving || inst.fillNeedle.moving || inst.ride.gliding || inst.ride.target !== undefined || inst.movingSince !== undefined;
+        const ride = this.ride(inst);
+        return inst.setNeedle.moving || inst.fillNeedle.moving || ride?.gliding === true || ride?.target !== undefined || inst.movingSince !== undefined;
     }
 
     private frame(inst: Instance): boolean {
@@ -685,15 +677,14 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
 
     /** A cover that is on its way, whoever moves it: where it is, and its icon's opacity. */
     private onTheWay(inst: Instance, e: HassEntity | undefined, d: HaDial | undefined): { position?: number; pulse: number } | undefined {
-        if (!e || !this.isCover(inst)) return undefined;
-        const moving = covers.moving(e.entity_id);
-        inst.ride.report({ position: d?.value, state: e.state, moving });
-        if (!moving && inst.ride.target === undefined) {
+        const ride = this.ride(inst);
+        if (!e || !ride) return undefined;
+        if (!covers.moving(e.entity_id) && ride.target === undefined) {
             inst.movingSince = undefined;
             return undefined;
         }
         inst.movingSince ??= Date.now();
-        return { position: transitions.enabled ? inst.ride.position() : inst.ride.known, pulse: pulseAt(Date.now() - inst.movingSince) };
+        return { position: d?.value === undefined ? undefined : transitions.enabled ? ride.position() : ride.known, pulse: pulseAt(Date.now() - inst.movingSince) };
     }
 
     /** The dial on an HA entity: range, unit and room temperature from HA, off while it is off. */
@@ -713,7 +704,7 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
         const way = this.onTheWay(inst, e, d);
         if (this.armed.has(inst.id)) return renderSliderAsk(mdiPath(s.icon) ?? haIconPath(e) ?? mdiKnob, s.color || "#F7A600", inst.pending === undefined ? undefined : `${formatNumber(inst.pending, r.step)} %`, t(inst.pending === undefined ? "key.press_again" : "dial.push_to_open"));
         // Moved by a wall switch, a cover has no target: the dial follows its position
-        const target = way && inst.ride.target;
+        const target = way && this.ride(inst)?.target;
         const follows = way?.position !== undefined && target === undefined;
         const position = way?.position === undefined ? undefined : Math.round(way.position);
         const setpoint = follows ? way.position : this.setpoint(inst);
@@ -829,12 +820,6 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
 function draw(s: SliderDialSettings, v: Omit<SliderView, "look">): string | SliderBarFeedback {
     if (s.look === "bar") return renderSliderBar(v);
     return renderSliderDial({ ...v, look: s.look === "half" || s.look === "ring" || s.look === "pie" ? s.look : "open" });
-}
-
-function coverRide(entityId = ""): CoverRide {
-    const speed = coverSpeeds.get(entityId) ?? {};
-    coverSpeeds.set(entityId, speed);
-    return new CoverRide(Date.now, speed);
 }
 
 function levelKey(id: string, level: LightLevel): string {

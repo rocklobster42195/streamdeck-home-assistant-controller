@@ -4,6 +4,8 @@ All notable changes to the Home Assistant Controller are documented here.
 
 ## [Unreleased]
 
+## [0.1.2-beta.2] — 2026-12-27
+
 ### Added
 - **Colours from Home Assistant.** With its colour on **Automatic** (now the default), a key or dial takes the one its entity brings: the attribute `icon_color` or `color`, or the colour a lamp shines in. Works on Switch, Value, Trigger, Multi-state and the Slider dial. Another attribute, or another entity such as a text helper with "#FF8800" or "red", can be chosen under Advanced. MQTT devices can send the colour too: `icon_color` or `color` in their JSON, or a topic and field of your choice. A colour you picked and colour ranges always win; very dark colours are made bright enough to be seen.
 - **Icons move when their state changes** on the Switch, Value and Multi-state keys. Well-known ones move themselves: a lamp grows its rays, a lock's shackle swings open, a garage door and a shutter roll up, a fan spins, a switch's knob slides, a door and a window open. Every other icon zooms through to the next. Colours, frame and texts fade along. "Animations" in the settings window (Advanced) switches it off for all keys and dials.

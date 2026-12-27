@@ -27,7 +27,7 @@
   </pi-section>
 
   <pi-section title="pi.appearance">
-    <pi-color setting="color" default="#F7A600" label="pi.color"></pi-color>
+    <pi-color setting="color" default="auto" auto label="pi.color"></pi-color>
     <pi-toggle class="pi-win" setting="colorCaption" label="pi.color_caption" hint="pi.color_caption_hint"></pi-toggle>
     <pi-icon-picker class="pi-win" setting="icon" default-icon="mdiGestureTapButton"></pi-icon-picker>
   </pi-section>
@@ -53,7 +53,18 @@
     </div>
   </pi-section>
 
-  <hac-fold class="pi-win" title="pi.advanced" data-show-when="source=mqtt" data-show-default="mqtt">
+  <hac-fold class="pi-win" title="pi.advanced">
+    <div class="hac-sub" data-i18n="pi.color_source"></div>
+    <div class="pi-hint hac-sub-hint" data-i18n="pi.color_source_hint"></div>
+    <div data-show-when="source=ha" data-show-default="mqtt">
+      <hac-ha-attribute setting="colorAttribute" entity-setting="colorEntityId" fallback-setting="entityId" label="pi.color_attribute" empty-label="pi.color_found"></hac-ha-attribute>
+    </div>
+    <div data-show-when="source=mqtt" data-show-default="mqtt">
+      <hac-topic no-explore setting="colorTopic" label="pi.color_topic" placeholder="pi.topic_search_placeholder"></hac-topic>
+      <hac-json-field setting="colorField" topic-setting="colorTopic" label="pi.color_field"></hac-json-field>
+    </div>
+    <hac-ha-entity setting="colorEntityId" label="pi.color_entity" placeholder="pi.color_entity_placeholder"></hac-ha-entity>
+    <div data-show-when="source=mqtt" data-show-default="mqtt">
     <hac-topic no-explore setting="availabilityTopic" label="pi.availability_topic" hint="pi.availability_topic_hint"></hac-topic>
     <pi-toggle setting="retain" label="pi.retain" hint="pi.retain_hint"></pi-toggle>
     <pi-choice setting="qos" default="0" columns="3" data-options='[
@@ -61,6 +72,7 @@
       {"value":"1","label":"QoS 1"},
       {"value":"2","label":"QoS 2"}
     ]'></pi-choice>
+    </div>
   </hac-fold>
 
   <pi-more ready-when="entityId,topic" setup-hint="pi.set_up_hint"></pi-more>

@@ -7,6 +7,7 @@ import type { JsonObject } from "@elgato/utils";
 import { FrameTicker, pulseAt, zoneColor } from "@rocklobster42195/streamdeck-kit";
 import { mdiPath } from "@rocklobster42195/streamdeck-kit/mdi";
 import { mdiLightbulbOnOutline, mdiLightbulbOutline, mdiToggleSwitchOffOutline } from "@mdi/js";
+import { pickedColor } from "../color-source";
 import { ha } from "../ha/connection";
 import { haName, haOnOffStates, opensUp } from "../ha/entities";
 import { haIconPath } from "../ha/icons";
@@ -186,18 +187,22 @@ export class SwitchKey extends TopicKey<SwitchKeySettings> {
         if (!fromHa && !s.stateTopic?.trim() && !s.commandTopic?.trim()) return renderKeyHint(t("key.choose_topic"), mdiToggleSwitchOffOutline);
         const e = fromHa ? this.entity(inst) : undefined;
         const value = this.valueLine(inst, fromHa);
-        // The on colour follows the value's range, with the chosen on colour as the base
-        const base = s.colorOn || ACCENT;
-        const colorOn = value?.number !== undefined && s.valueThresholds?.length ? zoneColor(value.number, zonesOf(base, s.valueThresholds)) : base;
+        const state = this.shown(inst);
+        // The on colour follows the value's range, with the picked on colour as the base,
+        // while its value line has colour ranges; without a picked colour it is the one from outside
+        const picked = pickedColor(s.colorOn);
+        const ranged = value !== undefined && !!s.valueThresholds?.length;
+        const moving = this.movingFor(inst);
+        const pending = fromHa ? this.haToggle.pending(inst.id, s.entityId!) : this.toggle.pending(inst.id, s);
+        const outside = this.outside(inst, state, moving === undefined && !pending);
+        const colorOn = ranged && value.number !== undefined ? zoneColor(value.number, zonesOf(picked ?? ACCENT, s.valueThresholds)) : (picked ?? (ranged ? undefined : outside) ?? ACCENT);
         // Lights keep the bulb that lights up; other domains get HA's icon for on and for off
         const states = fromHa ? haOnOffStates(s.entityId ?? "") : undefined;
         const haOn = fromHa ? haIconPath(e, ["light"], states?.on) : undefined;
         const haOff = fromHa ? haIconPath(e, ["light"], states?.off) : undefined;
-        const state = this.shown(inst);
         const iconOn = mdiPath(s.iconOn) ?? haOn ?? mdiLightbulbOnOutline;
         const iconOff = mdiPath(s.iconOff) ?? livingOff(mdiPath(s.iconOn)) ?? mdiPath(s.iconOn) ?? haOff ?? mdiLightbulbOutline;
         if (this.armed.has(inst.id)) return renderArmedKey(state === "on" ? iconOn : iconOff, colorOn, t("key.press_again"));
-        const moving = this.movingFor(inst);
         const cover = fromHa && !this.isOffline(inst) ? coverNow(s.entityId ?? "") : undefined;
         const living = cover !== undefined && transitions.enabled && livingPosition(iconOff, iconOn) !== undefined;
         const name = this.label(inst, fromHa ? haName(e) : undefined);
@@ -209,7 +214,8 @@ export class SwitchKey extends TopicKey<SwitchKeySettings> {
             iconOn,
             iconOff,
             colorOn,
-            colorOff: s.colorOff && s.colorOff !== "auto" ? s.colorOff : undefined,
+            colorOff: pickedColor(s.colorOff),
+            inkOff: outside,
             // On its way, how far it is takes the name's place
             label: name && cover?.moving ? `${Math.round(cover.position)} %` : name,
             value: value ? `${value.text ?? "–"}${value.unit ? ` ${value.unit}` : ""}` : undefined,

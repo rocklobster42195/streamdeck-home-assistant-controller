@@ -8,6 +8,7 @@ import streamDeck, { action } from "@elgato/streamdeck";
 import type { JsonObject } from "@elgato/utils";
 import { mdiPath } from "@rocklobster42195/streamdeck-kit/mdi";
 import { mdiThermometer } from "@mdi/js";
+import { pickedColor } from "../color-source";
 import { ha } from "../ha/connection";
 import { haName, haTriggerService } from "../ha/entities";
 import { haIconPath } from "../ha/icons";
@@ -161,15 +162,22 @@ export class ValueKey extends TopicKey<ValueKeySettings> {
         const haV = ha.read(e, s.attribute);
         const v = fromHa ? shownValue(haV.payload, undefined, s.decimals) : shownValue(this.payload(s.stateTopic), s.field, s.decimals);
         const toggled = this.toggled(inst);
+        const look = s.look === "gauge" || s.look === "open" ? s.look : "text";
+        const icon = mdiPath(s.icon) ?? (fromHa ? haIconPath(e) : undefined);
+        // A colour from outside is for the icon; without one, for the value or the gauge
+        const picked = pickedColor(s.color);
+        const outside = picked || s.thresholds?.length ? undefined : this.outside(inst);
+        const forIcon = look === "text" && icon !== undefined;
         return renderValueKey({
-            look: s.look === "gauge" || s.look === "open" ? s.look : "text",
+            look,
             text: v.text,
             number: v.number,
             unit: s.unit?.trim() || (fromHa ? haV.unit : undefined),
             second: this.second(inst, fromHa),
             label: this.label(inst, fromHa ? haName(e) : undefined),
-            icon: mdiPath(s.icon) ?? (fromHa ? haIconPath(e) : undefined),
-            zones: zonesOf(s.color || "#FFFFFF", s.thresholds),
+            icon,
+            iconColor: forIcon ? outside : undefined,
+            zones: zonesOf(picked ?? (forIcon ? undefined : outside) ?? "#FFFFFF", s.thresholds),
             min: numberSetting(s.min, 0),
             max: numberSetting(s.max, 100),
             offline: this.isOffline(inst),

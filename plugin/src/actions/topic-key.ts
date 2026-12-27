@@ -20,9 +20,10 @@ import { mdiGestureTapHold } from "@mdi/js";
 import { Armed } from "./armed";
 import { HaToggle } from "./ha-toggle";
 import { transitions } from "../transition/shared";
+import { outsideColor, type ColorSourceSettings } from "../color-source";
 import { keyLabel, sourceOf, type Source, type SourceSettings } from "../source";
 
-export type TopicKeySettings = SourceSettings & {
+export type TopicKeySettings = SourceSettings & ColorSourceSettings & {
     /** Topic that reports whether the device is reachable ("online"/"offline"). */
     availabilityTopic?: string;
     /** What a long press does: nothing (the default; the key then acts at once), or a second action. */
@@ -44,6 +45,8 @@ export type KeyInstance<S extends JsonObject> = {
     title?: string;
     /** The HA entities last drawn, to redraw only when one of them changes. */
     seen?: (HassEntity | undefined)[];
+    /** The colour last taken from outside in each state. */
+    outside?: Map<string, string | undefined>;
 };
 
 export abstract class TopicKey<S extends TopicKeySettings> extends SingletonAction<S> {
@@ -120,7 +123,7 @@ export abstract class TopicKey<S extends TopicKeySettings> extends SingletonActi
     private entityIds(inst: KeyInstance<S>): string[] {
         if (!this.haCapable || ha.state === "unconfigured") return [];
         const own = this.source(inst) === "ha" ? [inst.settings.entityId] : [];
-        return [...own, ...this.moreEntities(inst.settings)].map((id) => id?.trim()).filter((id): id is string => !!id);
+        return [...own, inst.settings.colorEntityId, ...this.moreEntities(inst.settings)].map((id) => id?.trim()).filter((id): id is string => !!id);
     }
 
     /** "Set up …" or "Choose a device" while the key's source can't show anything yet. */
@@ -141,6 +144,20 @@ export abstract class TopicKey<S extends TopicKeySettings> extends SingletonActi
         if (broker.state !== "online") return true;
         const avail = inst.settings.availabilityTopic?.trim();
         return !!avail && isUnavailable(broker.value(avail)?.payload);
+    }
+
+    /**
+     * The colour Home Assistant or the device gives in `state` (color-source.ts), for a colour setting
+     * left on automatic. While the key shows a state the device isn't in (just pressed, or a lock on
+     * its way; `settled` false), it is the one that state had the last time.
+     */
+    protected outside(inst: KeyInstance<S>, state = "", settled = true): string | undefined {
+        if (settled) {
+            const s: ColorSourceSettings & { stateTopic?: unknown } = inst.settings;
+            const own = this.source(inst) === "ha" ? { entityId: inst.settings.entityId ?? "" } : { stateTopic: typeof s.stateTopic === "string" ? s.stateTopic : undefined };
+            (inst.outside ??= new Map()).set(state, outsideColor(s, own));
+        }
+        return inst.outside?.get(state);
     }
 
     /** The last payload of a topic. */
@@ -172,6 +189,7 @@ export abstract class TopicKey<S extends TopicKeySettings> extends SingletonActi
         const inst = this.instances.get(ev.action.id);
         if (!inst) return;
         inst.settings = ev.payload.settings;
+        inst.outside = undefined;
         transitions.cut(inst.id);
         this.listen(inst);
         this.render(inst);
@@ -286,7 +304,7 @@ export abstract class TopicKey<S extends TopicKeySettings> extends SingletonActi
 
     private listen(inst: KeyInstance<S>): void {
         const mqtt = this.source(inst) === "mqtt";
-        inst.topics = syncTopics(inst.id, inst.topics, mqtt ? [...this.topicsOf(inst.settings), inst.settings.availabilityTopic] : []);
+        inst.topics = syncTopics(inst.id, inst.topics, mqtt ? [...this.topicsOf(inst.settings), inst.settings.availabilityTopic, inst.settings.colorTopic] : []);
     }
 }
 

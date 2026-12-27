@@ -4,6 +4,7 @@
 import streamDeck, { action } from "@elgato/streamdeck";
 import { mdiPath } from "@rocklobster42195/streamdeck-kit/mdi";
 import { mdiGestureTapButton, mdiSend } from "@mdi/js";
+import { pickedColor } from "../color-source";
 import { ha } from "../ha/connection";
 import { haName, haTriggerService } from "../ha/entities";
 import { haIconPath } from "../ha/icons";
@@ -56,12 +57,16 @@ export class PublishKey extends TopicKey<PublishKeySettings> {
         if (!go) return;
         if (call) {
             streamDeck.logger.info(`[ha] ${call.domain}.${call.service} ${s.entityId}`);
-            void ha.call(call.domain, call.service, s.entityId!).then((ok) => this.feedback(inst, ok ? "ok" : "alert", s.color || ACCENT));
+            void ha.call(call.domain, call.service, s.entityId!).then((ok) => this.feedback(inst, ok ? "ok" : "alert", this.color(inst)));
             return;
         }
         if (!broker.publish(topic!, s.payload ?? "", { retain: s.retain, qos: Number(s.qos ?? 0) as 0 | 1 | 2 })) return this.feedback(inst, "alert");
         streamDeck.logger.info(`[publish] ${topic} ← ${s.payload ?? ""}`);
-        this.feedback(inst, "ok", s.color || ACCENT);
+        this.feedback(inst, "ok", this.color(inst));
+    }
+
+    private color(inst: KeyInstance<PublishKeySettings>): string {
+        return pickedColor(inst.settings.color) ?? this.outside(inst) ?? ACCENT;
     }
 
     protected override disappeared(inst: KeyInstance<PublishKeySettings>): void {
@@ -78,7 +83,7 @@ export class PublishKey extends TopicKey<PublishKeySettings> {
         const e = fromHa ? this.entity(inst) : undefined;
         return renderPublishKey({
             icon: mdiPath(s.icon) ?? (fromHa ? haIconPath(e) : undefined) ?? mdiGestureTapButton,
-            color: s.color || ACCENT,
+            color: this.color(inst),
             label: this.label(inst, fromHa ? haName(e) : undefined),
             armed: this.armed.has(inst.id),
             armedText: t("key.press_again"),

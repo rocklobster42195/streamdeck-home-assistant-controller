@@ -31,7 +31,7 @@ export class HacStatesSummary extends HTMLElement {
     private render(): void {
         const raw = (sd.settings as Record<string, unknown>).states;
         const states = Array.isArray(raw) ? (raw as { value?: string; label?: string; color?: string }[]).filter((s) => s?.value) : [];
-        const chips = states.map((s) => `<span class="hac-states-chip"><span class="hac-states-dot" style="background:${escapeHtml(s.color || "#F7A600")}"></span>${escapeHtml(s.label?.trim() || s.value!)}</span>`).join("");
+        const chips = states.map((s) => `<span class="hac-states-chip"><span class="hac-states-dot" style="background:${escapeHtml(s.color && s.color !== "auto" ? s.color : "#F7A600")}"></span>${escapeHtml(s.label?.trim() || s.value!)}</span>`).join("");
         this.innerHTML = `
             <div class="pi-section-title">${escapeHtml(t("pi.states"))}</div>
             <button type="button" class="pi-card hac-states-summary">

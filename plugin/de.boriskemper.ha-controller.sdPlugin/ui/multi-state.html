@@ -25,7 +25,7 @@
     <pi-field setting="label" label="pi.label" placeholder="pi.multi_label_placeholder"></pi-field>
     <div class="pi-win">
       <div class="hac-sub" data-i18n="pi.states"></div>
-      <pi-states setting="states"></pi-states>
+      <pi-states auto setting="states"></pi-states>
     </div>
   </pi-section>
 
@@ -58,6 +58,16 @@
   </pi-section>
 
   <hac-fold class="pi-win" title="pi.advanced">
+    <div class="hac-sub" data-i18n="pi.color_source"></div>
+    <div class="pi-hint hac-sub-hint" data-i18n="pi.color_source_hint"></div>
+    <div data-show-when="source=ha" data-show-default="mqtt">
+      <hac-ha-attribute setting="colorAttribute" entity-setting="colorEntityId" fallback-setting="entityId" label="pi.color_attribute" empty-label="pi.color_found"></hac-ha-attribute>
+    </div>
+    <div data-show-when="source=mqtt" data-show-default="mqtt">
+      <hac-topic no-explore setting="colorTopic" label="pi.color_topic" placeholder="pi.color_same_topic"></hac-topic>
+      <hac-json-field setting="colorField" topic-setting="colorTopic" fallback-setting="stateTopic" label="pi.color_field"></hac-json-field>
+    </div>
+    <hac-ha-entity setting="colorEntityId" label="pi.color_entity" placeholder="pi.color_entity_placeholder"></hac-ha-entity>
     <pi-toggle setting="animateIcons" global data-default="true" label="pi.animate_icons" hint="pi.animate_icons_hint"></pi-toggle>
     <div data-show-when="source=mqtt" data-show-default="mqtt">
       <hac-topic no-explore setting="commandTopic" label="pi.command_topic" placeholder="pi.command_topic_placeholder" hint="pi.command_topic_hint"></hac-topic>

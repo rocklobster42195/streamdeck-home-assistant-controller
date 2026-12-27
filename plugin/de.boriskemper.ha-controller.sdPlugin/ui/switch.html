@@ -50,7 +50,7 @@
   </pi-section>
 
   <pi-section title="pi.appearance">
-    <pi-color setting="colorOn" default="#F7A600" label="pi.color_on" data-state-color="on"></pi-color>
+    <pi-color setting="colorOn" default="auto" auto label="pi.color_on" data-state-color="on"></pi-color>
     <pi-color setting="colorOff" default="auto" auto label="pi.color_off" data-state-color="off"></pi-color>
     <pi-toggle class="pi-win" setting="colorCaption" label="pi.color_caption" hint="pi.color_caption_hint"></pi-toggle>
     <hac-living-icons class="pi-win"></hac-living-icons>
@@ -59,7 +59,7 @@
     <div class="pi-win" data-show-filled="ha:valueAttribute,ha:valueEntityId,mqtt:valueTopic">
       <div class="hac-sub" data-i18n="pi.value_colors"></div>
       <div class="pi-hint hac-sub-hint" data-i18n="pi.value_colors_hint"></div>
-      <pi-thresholds setting="valueThresholds" base-setting="colorOn" base-default="#F7A600" unit-setting="valueUnit" default-min="0" default-max="100"></pi-thresholds>
+      <pi-thresholds setting="valueThresholds" base-setting="colorOn" base-auto base-default="#F7A600" unit-setting="valueUnit" default-min="0" default-max="100"></pi-thresholds>
     </div>
   </pi-section>
 
@@ -91,6 +91,16 @@
   </pi-section>
 
   <hac-fold class="pi-win" title="pi.advanced">
+    <div class="hac-sub" data-i18n="pi.color_source"></div>
+    <div class="pi-hint hac-sub-hint" data-i18n="pi.color_source_hint"></div>
+    <div data-show-when="source=ha" data-show-default="mqtt">
+      <hac-ha-attribute setting="colorAttribute" entity-setting="colorEntityId" fallback-setting="entityId" label="pi.color_attribute" empty-label="pi.color_found"></hac-ha-attribute>
+    </div>
+    <div data-show-when="source=mqtt" data-show-default="mqtt">
+      <hac-topic no-explore setting="colorTopic" label="pi.color_topic" placeholder="pi.color_same_topic"></hac-topic>
+      <hac-json-field setting="colorField" topic-setting="colorTopic" fallback-setting="stateTopic" label="pi.color_field"></hac-json-field>
+    </div>
+    <hac-ha-entity setting="colorEntityId" label="pi.color_entity" placeholder="pi.color_entity_placeholder"></hac-ha-entity>
     <pi-toggle setting="animateIcons" global data-default="true" label="pi.animate_icons" hint="pi.animate_icons_hint"></pi-toggle>
     <div data-show-when="source=mqtt" data-show-default="mqtt">
       <hac-topic no-explore setting="commandTopic" label="pi.command_topic" placeholder="pi.command_topic_placeholder" hint="pi.command_topic_hint"></hac-topic>

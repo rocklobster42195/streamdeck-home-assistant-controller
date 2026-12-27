@@ -17,6 +17,8 @@ export type SwitchKeyView = {
     colorOn: string;
     /** Colour while off; without one the key is grey. */
     colorOff?: string;
+    /** Colour of the icon alone while off, without the plate and frame that say "on"; colorOff wins. */
+    inkOff?: string;
     label?: string;
     /** On its way there (a lock's motor runs): the icon's opacity right now, see pulseAt(). */
     pulse?: number;
@@ -33,10 +35,10 @@ export function renderSwitchKey(v: SwitchKeyView): string {
     const color = v.offline ? undefined : v.state === "on" ? v.colorOn : v.state === "off" ? v.colorOff : undefined;
     const label = v.label?.trim();
     const value = v.value?.trim();
-    const ink = v.offline ? KEY_TIERS.unavailable : (color ?? OFF_INK);
+    const ink = v.offline ? KEY_TIERS.unavailable : (color ?? (v.state === "off" ? v.inkOff : undefined) ?? OFF_INK);
     const path = v.state === "on" ? v.iconOn : v.iconOff;
     // Names white (readable on every colour) or in the key's colour; grey without a colour
-    const text = v.offline ? KEY_TIERS.unavailable : color ? (v.colorCaption ? color : "#FFFFFF") : v.colorCaption ? OFF_INK : "#c8c8cc";
+    const text = v.offline ? KEY_TIERS.unavailable : color ? (v.colorCaption ? color : "#FFFFFF") : v.colorCaption ? ink : "#c8c8cc";
     const parts: string[] = [];
     if (color) parts.push(keyActivePlate(color));
     if (label && value) {

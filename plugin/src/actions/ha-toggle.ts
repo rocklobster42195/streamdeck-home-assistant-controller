@@ -51,6 +51,11 @@ export class HaToggle {
         return this.optimistic.apply(id, { state: haSwitchState(entity(entityId)) }).state;
     }
 
+    /** Whether state() is one just asked for that HA hasn't confirmed. */
+    pending(id: string, entityId: string): boolean {
+        return this.state(id, entityId) !== haSwitchState(entity(entityId));
+    }
+
     /** A lock or cover on its way: HA says so, or it was just asked to and hasn't answered yet. */
     moving(id: string, entityId: string): boolean {
         const e = entity(entityId);

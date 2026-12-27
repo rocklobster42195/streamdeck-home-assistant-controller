@@ -26,7 +26,7 @@ import { haDial, modeCall, nextMode, type HaDial } from "../ha/dial";
 import type { CoverRide } from "../ha/cover-ride";
 import { Accelerator } from "../ha/acceleration";
 import { DialMode } from "../ha/dial-mode";
-import { activeEffect, effectCall, effectList, isSnapshot, levelCall, levelSpec, lightColor, lightHs, lightInfo, lightLevels, lightSnapshot, snapshotCall, type HaCall, type LightLevel } from "../ha/light";
+import { activeEffect, effectCall, effectList, isSnapshot, levelCall, levelSpec, lightHs, lightInfo, lightLevels, lightSnapshot, snapshotCall, type HaCall, type LightLevel } from "../ha/light";
 import { haEffectColor, haEffectNumber, noEffectColor } from "../ha/effect-inputs";
 import { panorama, panoramaRows } from "../bus/hac-bus";
 import { domainOf, haName, haSwitchState, opensUp } from "../ha/entities";
@@ -44,6 +44,7 @@ import { pressListenTopic, pressState, runPress, type PressSettings } from "./pr
 import { Armed } from "./armed";
 import { coverPositions, covers, HaToggle } from "./ha-toggle";
 import { Toggle } from "./toggle";
+import { outsideColor, pickedColor, type ColorSourceSettings } from "../color-source";
 import { keyLabel, sourceOf, type SourceSettings } from "../source";
 import { localNumber } from "../format";
 import { transitions } from "../transition/shared";
@@ -51,6 +52,7 @@ import { syncTopics } from "./topic-key";
 
 export type SliderDialSettings = JsonObject &
     SourceSettings &
+    ColorSourceSettings &
     PressSettings & {
         stateTopic?: string;
         field?: string;
@@ -128,6 +130,8 @@ type Instance = {
     layout?: string;
     /** The HA entity last drawn, to redraw only when it changes. */
     seen?: HassEntity;
+    /** The entity that gives its colour, as last drawn. */
+    seenColor?: HassEntity;
     /** Where the dial sits (its row is the device's dials). */
     device: string;
     column: number;
@@ -196,7 +200,9 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
             for (const inst of this.instances.values()) this.render(inst);
         });
         ha.onEntities((entities) => {
-            for (const inst of this.instances.values()) if (this.fromHa(inst) && entities[inst.settings.entityId ?? ""] !== inst.seen) this.render(inst);
+            for (const inst of this.instances.values()) {
+                if ((this.fromHa(inst) && entities[inst.settings.entityId ?? ""] !== inst.seen) || entities[inst.settings.colorEntityId?.trim() ?? ""] !== inst.seenColor) this.render(inst);
+            }
         });
     }
 
@@ -586,7 +592,7 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
 
     private listen(inst: Instance): void {
         const s = inst.settings;
-        inst.topics = syncTopics(inst.id, inst.topics, this.fromHa(inst) ? [] : [s.stateTopic, s.actualTopic, s.availabilityTopic, pressListenTopic(s)]);
+        inst.topics = syncTopics(inst.id, inst.topics, this.fromHa(inst) ? [] : [s.stateTopic, s.actualTopic, s.availabilityTopic, s.colorTopic, pressListenTopic(s)]);
     }
 
     private redraw(id: string): void {
@@ -638,6 +644,7 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
         // The alert owns the strip while it plays; the dial redraws when it ends
         if (isFeedbackPlaying(inst.id)) return;
         inst.seen = this.fromHa(inst) ? ha.entities[inst.settings.entityId ?? ""] : undefined;
+        inst.seenColor = ha.entities[inst.settings.colorEntityId?.trim() ?? ""];
         inst.mode.setLevels(this.isLight(inst) ? lightLevels(inst.seen) : []);
         inst.drawnAt = Date.now();
         if (!this.isCover(inst)) inst.movingSince = undefined;
@@ -701,7 +708,7 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
         const d = haDial(e);
         const r = this.range(s, d);
         const way = this.onTheWay(inst, e, d);
-        if (this.armed.has(inst.id)) return renderSliderAsk(mdiPath(s.icon) ?? haIconPath(e) ?? mdiKnob, s.color || "#F7A600", inst.pending === undefined ? undefined : `${formatNumber(inst.pending, r.step)} %`, t(inst.pending === undefined ? "key.press_again" : "dial.push_to_open"));
+        if (this.armed.has(inst.id)) return renderSliderAsk(mdiPath(s.icon) ?? haIconPath(e) ?? mdiKnob, pickedColor(s.color) ?? "#F7A600", inst.pending === undefined ? undefined : `${formatNumber(inst.pending, r.step)} %`, t(inst.pending === undefined ? "key.press_again" : "dial.push_to_open"));
         // Moved by a wall switch, a cover has no target: the dial follows its position
         const target = way && this.ride(inst)?.target;
         const follows = way?.position !== undefined && target === undefined;
@@ -709,8 +716,6 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
         const setpoint = follows ? way.position : this.setpoint(inst);
         const percent = d?.unit === "%" && r.min === 0 && r.max === 100;
         const off = d?.off === true || (way?.position === undefined && d?.toggles === true && this.haToggle.state(inst.id, s.entityId) === "off");
-        // A light's ring wears the lamp's colour, unless a fixed colour or colour ranges are chosen
-        const lamp = this.isLight(inst) && !s.fixedRingColor && !s.color?.trim() && !s.thresholds?.length ? lightColor(e) : undefined;
         const view: Omit<SliderView, "look"> = {
             background: this.background(inst),
             setpoint,
@@ -726,7 +731,7 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
             min: r.min,
             max: r.max,
             rangeLabels: percent ? ["0", "100"] : undefined,
-            zones: lamp ? [{ from: r.min, color: lamp }] : zonesOf(s.color || "#F7A600", s.thresholds),
+            zones: this.zones(inst),
             off,
             // A thermostat's mode in HA's words ("Heizen", "Automatisch"); "Aus" shows as off; a light's effect or colour temperature
             status: d?.modes && e && !d.off ? ha.stateText(e) : this.isLight(inst) && !off ? lightInfo(e) : undefined,
@@ -735,6 +740,14 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
             adjusting: Date.now() < inst.adjustingUntil,
         };
         return this.draw(inst, view, follows);
+    }
+
+    /** The gauge's colours: the ranges and the colour picked; else the one Home Assistant or the device gives (a lamp's own light), unless the ring's colour is fixed. */
+    private zones(inst: Instance): ReturnType<typeof zonesOf> {
+        const s = inst.settings;
+        const picked = pickedColor(s.color);
+        const outside = picked || s.fixedRingColor || s.thresholds?.length ? undefined : outsideColor(s, this.fromHa(inst) ? { entityId: s.entityId ?? "" } : { stateTopic: s.stateTopic });
+        return zonesOf(picked ?? outside ?? "#F7A600", s.thresholds);
     }
 
     /** The settings mode: the active level's ring (colour temperature, hue, saturation) or the effect list. */
@@ -806,7 +819,7 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
             min: r.min,
             max: r.max,
             rangeLabels: s.percent ? ["0", "100"] : undefined,
-            zones: zonesOf(s.color || "#F7A600", s.thresholds),
+            zones: this.zones(inst),
             off: pressState(s, this.toggle, inst.id) === "off",
             offText: t("key.off"),
             offline: broker.state !== "online" || (!!avail && isUnavailable(broker.value(avail)?.payload)),

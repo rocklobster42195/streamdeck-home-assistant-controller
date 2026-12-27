@@ -1,4 +1,4 @@
-// <hac-json-field setting="field" topic-setting="stateTopic" label="…">
+// <hac-json-field setting="field" topic-setting="stateTopic" [fallback-setting="stateTopic"] label="…">
 // Pick a field of a JSON payload by clicking it: lists the fields of the topic's current payload
 // with their values ("state ON", "color.x 0.31"); the path can also be typed. Hidden for plain
 // text payloads unless a field is already set.
@@ -16,7 +16,8 @@ export class HacJsonField extends HTMLElement {
     }
 
     private get topic(): string {
-        return String(sd.settings[this.getAttribute("topic-setting") ?? "stateTopic"] ?? "").trim();
+        const of = (attribute: string, fallback: string) => String(sd.settings[this.getAttribute(attribute) ?? fallback] ?? "").trim();
+        return of("topic-setting", "stateTopic") || of("fallback-setting", "");
     }
 
     connectedCallback(): void {

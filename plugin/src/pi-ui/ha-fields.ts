@@ -2,7 +2,8 @@
 // <hac-ha-attribute setting="attribute" entity-setting="entityId" [fallback-setting="entityId"]>
 //   picks the state or one of the entity's attributes, each with its current value. With
 //   none-label it is an optional line: "None" turns the line off, "Another entity …" turns it on
-//   and goes to the <hac-ha-entity> of entity-setting.
+//   and goes to the <hac-ha-entity> of entity-setting. With empty-label, the empty choice has a
+//   meaning of its own ("Automatic") and the state is a choice like an attribute.
 // <hac-ha-entity setting="secondEntityId" placeholder="…">: another entity id, typed with
 //   suggestions from all of HA's entities; empty means the key's own entity.
 import { escapeHtml, nextRequestId, sd, t } from "@rocklobster42195/streamdeck-kit/pi";
@@ -94,7 +95,9 @@ export class HacHaAttribute extends HTMLElement {
         // An optional line: empty means no line, so the state is a choice of its own
         const first = optional
             ? [{ value: "", label: t(this.getAttribute("none-label")!) }, { value: STATE_ATTRIBUTE, label: stateLabel }]
-            : [{ value: "", label: stateLabel }];
+            : this.hasAttribute("empty-label")
+              ? [{ value: "", label: t(this.getAttribute("empty-label")!) }, { value: STATE_ATTRIBUTE, label: stateLabel }]
+              : [{ value: "", label: stateLabel }];
         const options = [...first, ...this.attrs.map((a) => ({ value: a.name, label: `${a.name} (${a.value})` }))];
         // A chosen attribute the entity doesn't report right now stays selectable
         if (current && !options.some((o) => o.value === current)) options.push({ value: current, label: current });

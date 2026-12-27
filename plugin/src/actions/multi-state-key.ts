@@ -10,6 +10,7 @@ import { Browse, FrameTicker, OptimisticStore, pulseAt, renderBrowseKey, renderM
 import { mdiPath } from "@rocklobster42195/streamdeck-kit/mdi";
 import { mdiFan, mdiFormatListNumbered } from "@mdi/js";
 import type { HassEntity } from "home-assistant-js-websocket";
+import { pickedColor } from "../color-source";
 import { ha } from "../ha/connection";
 import { coverCall, coverIndex, coverPosition, coverText, stoppable } from "../ha/covers";
 import { domainOf, haName, haSelectService, opensUp } from "../ha/entities";
@@ -309,7 +310,8 @@ export class MultiStateKey extends TopicKey<MultiStateKeySettings> {
             current: this.current(inst),
             count: options.length,
             icon: icon || mdiFan,
-            color: o.color || ACCENT,
+            // The colour from outside is that of the state it is in
+            color: pickedColor(o.color) ?? (index === this.current(inst) ? this.outside(inst, String(index), false) : undefined) ?? ACCENT,
             text: this.nameOf(inst, o),
             pulse: pulseAt(Date.now()),
             held: this.browse.held(inst.id),
@@ -338,7 +340,8 @@ export class MultiStateKey extends TopicKey<MultiStateKeySettings> {
         // From between the states there is no colour to keep: that of the state it goes to
         const target = between && this.moving(inst) ? coverPositions.ride(s.entityId!).target : undefined;
         const goal = target === undefined ? undefined : options.find((x) => (x.value === "open" ? 100 : x.value === "closed" ? 0 : coverPosition(x.value)) === target);
-        const color = o?.color || (goal ? goal.color || ACCENT : between ? "#c8c8cc" : ACCENT);
+        const outside = this.outside(inst, String(index), since === undefined && this.current(inst) === this.reported(inst));
+        const color = pickedColor(o?.color) ?? (goal ? pickedColor(goal.color) : undefined) ?? outside ?? (between && !goal ? "#c8c8cc" : ACCENT);
         const icon = mdiPath(o?.icon) ?? mdiPath(options.find((x) => x.icon)?.icon) ?? (fromHa ? haIconPath(this.entity(inst), [], coverEnd) : undefined) ?? mdiFan;
         if (this.armed.has(inst.id)) return renderArmedKey(icon, color, t("key.press_again"));
         // On its way a cover shows how far it is: as a number, and the icon moves along if it can (it pulses otherwise)

@@ -66,7 +66,7 @@
       <pi-toggle setting="fixedRingColor" label="pi.ring_fixed" hint="pi.ring_fixed_hint"></pi-toggle>
     </div>
     <pi-icon-picker class="pi-win" setting="icon" none-label="pi.icon" reset-label="kit.threshold_remove"></pi-icon-picker>
-    <pi-thresholds class="pi-win" setting="thresholds" base-setting="color" base-default="#F7A600" unit-setting="unit" min-setting="min" max-setting="max" default-min="0" default-max="100"></pi-thresholds>
+    <pi-thresholds class="pi-win" setting="thresholds" base-setting="color" base-auto base-default="#F7A600" unit-setting="unit" min-setting="min" max-setting="max" default-min="0" default-max="100"></pi-thresholds>
   </pi-section>
 
   <pi-section class="pi-win" title="pi.on_push" data-show-when="source=mqtt" data-show-default="mqtt">
@@ -112,6 +112,16 @@
   </hac-fold>
 
   <hac-fold class="pi-win" title="pi.advanced">
+    <div class="hac-sub" data-i18n="pi.color_source"></div>
+    <div class="pi-hint hac-sub-hint" data-i18n="pi.color_source_hint"></div>
+    <div data-show-when="source=ha" data-show-default="mqtt">
+      <hac-ha-attribute setting="colorAttribute" entity-setting="colorEntityId" fallback-setting="entityId" label="pi.color_attribute" empty-label="pi.color_found"></hac-ha-attribute>
+    </div>
+    <div data-show-when="source=mqtt" data-show-default="mqtt">
+      <hac-topic no-explore setting="colorTopic" label="pi.color_topic" placeholder="pi.color_same_topic"></hac-topic>
+      <hac-json-field setting="colorField" topic-setting="colorTopic" fallback-setting="stateTopic" label="pi.color_field"></hac-json-field>
+    </div>
+    <hac-ha-entity setting="colorEntityId" label="pi.color_entity" placeholder="pi.color_entity_placeholder"></hac-ha-entity>
     <pi-toggle setting="animateIcons" global data-default="true" label="pi.animate_icons" hint="pi.animate_icons_hint"></pi-toggle>
     <div data-show-when="source=mqtt" data-show-default="mqtt">
       <hac-topic no-explore setting="availabilityTopic" label="pi.availability_topic" hint="pi.availability_topic_hint"></hac-topic>

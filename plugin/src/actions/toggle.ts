@@ -52,6 +52,12 @@ export class Toggle {
         return this.optimistic.apply(id, { state: this.reported(id, s) }).state;
     }
 
+    /** Whether state() is one just sent that the device hasn't confirmed. */
+    pending(id: string, s: SwitchTopics): boolean {
+        const reported = this.reported(id, s);
+        return this.optimistic.apply(id, { state: reported }).state !== reported;
+    }
+
     /** Switch to the other state; false when there is no topic to send to. */
     press(id: string, s: SwitchTopics, opts: { retain?: boolean; qos?: 0 | 1 | 2 } = {}): boolean {
         const turnOn = this.state(id, s) !== "on";

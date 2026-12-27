@@ -28,6 +28,8 @@ export type ValueKeyView = {
     toggle?: { on: boolean; color: string };
     /** The icon takes the colour of the value's range (the value's own colour). */
     iconInRangeColor?: boolean;
+    /** A colour for the icon alone (text look), e.g. from Home Assistant; the value keeps its own. */
+    iconColor?: string;
 };
 
 const DIM = "#7a7a80";
@@ -122,11 +124,13 @@ function gauge(v: ValueKeyView, color: string): string[] {
 }
 
 /**
- * The icon's colour: the value's range colour when asked for; else as the Switch key's while a
- * press switches something (on: its colour, off: grey); else `plain`.
+ * The icon's colour: its own, except while a press has something switched on; the value's range
+ * colour when asked for; else as the Switch key's while a press switches something (on: its colour,
+ * off: grey); else `plain`.
  */
 function iconInk(v: ValueKeyView, plain: string, rangeColor: string): string {
     if (v.offline) return DIM;
+    if (v.iconColor) return v.toggle?.on ? v.toggle.color : v.iconColor;
     if (v.iconInRangeColor) return rangeColor;
     if (!v.toggle) return plain;
     return v.toggle.on ? v.toggle.color : KEY_TIERS.off;

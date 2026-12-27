@@ -63,7 +63,7 @@ Everything else is optional and waits behind **More settings …**.
 
 Switches a light, plug or anything else with two states, and shows the state the device reports.
 
-- **On:** a tinted plate and a rounded frame in the key's colour (Yellow Sea by default), the icon in that colour. **Off:** grey, or the same in a colour of its own (**Colour when off**), e.g. red for a door that isn't locked. **Unavailable:** dimmed with a red cloud.
+- **On:** a tinted plate and a rounded frame in the key's colour ([from Home Assistant](#names-icons-and-colours) or Yellow Sea, unless you pick one), the icon in that colour. **Off:** grey, or the same in a colour of its own (**Colour when off**), e.g. red for a door that isn't locked. **Unavailable:** dimmed with a red cloud.
 - After a press the key shows the new state at once. If the device doesn't confirm within 3 seconds, the key goes back, so it never shows something that didn't happen.
 - **Value line (optional):** a second value under the icon, e.g. the plug's power "42 W", from the same device or another one, also from an attribute. With colour ranges the key takes the colour of the range the value is in (green, red from 1000 W).
 - **Ask first:** unlocking a lock or opening a garage door or gate takes a second press within 3 seconds ("Press again"); locking and closing act at once. In the settings window you can have a key always ask, or never. *How it works:* garage doors and gates are recognised by their device class in Home Assistant (`garage`, `gate`). In a multi action the key never asks.
@@ -78,7 +78,7 @@ Shows a value: a temperature, power, humidity, a door's state, the weather.
 - **Looks:** **Text** (the value large, the unit below, optionally with an icon on top), **Half circle** (a gauge between minimum and maximum) or **Open** (the same on a ring open at the bottom, like the Slider dial: the value in the middle, the colour ranges as bands, e.g. for CO2).
 - **Second line (optional):** another value below the first, e.g. humidity under the temperature.
 - **Attributes:** besides the state, any attribute of an entity, e.g. a thermostat's `current_temperature` or the weather's `wind_speed`.
-- **Colours:** a base colour and as many ranges as you like ("from 25 °C: red").
+- **Colours:** a base colour and as many ranges as you like ("from 25 °C: red"), or [the colour Home Assistant gives](#names-icons-and-colours).
 - **Numbers and states as HA writes them:** with a decimal comma in German, and states in Stream Deck's language ("Bewölkt" rather than "cloudy").
 - **On press (optional):** switch another entity (e.g. the light in the room whose temperature the key shows; the key then shows on and off like the Switch key), or run a scene, script, button or automation. With MQTT: switch something, or send a fixed payload. Before a lock or gate opens, the key asks ("Press again").
 
@@ -210,6 +210,21 @@ The **Device** field lists what fits the action: lights and switches for the Swi
 - **Icons:** keys show the icon Home Assistant shows for the entity, and it changes with the state as in HA: a cloud or a sun for the weather, a battery's level, a lock open or closed. An icon you set on the entity in HA wins; one you pick on the key wins over that. *How it works:* HA-C asks HA for its icon tables (`frontend/get_icons`) and picks the icon as HA's own frontend does.
 - **Animated:** when the state changes, the icon moves: a lock's shackle swings open, a garage door or shutter rolls up, a lamp grows its rays, a fan spins, a door or window opens; other icons zoom through to the next one. While a lock is on its way, the old icon pulses until it has arrived. A blind shows how far it is: the shutter in the icon moves along with a number (icons that can't do that pulse). On the Switch key you find the animated ones under **Animated icons** in the settings window; a click sets the icon for on and off. Nothing moves when you change the page. **Animations** in the settings window under Advanced switches it off for all keys and dials.
 - **Colours:** the colour picker offers 17 standard colours around the colour wheel, your recent colours, a colour wheel with brightness, hex and R/G/B.
+- **Colours from Home Assistant:** left on **Automatic**, a key or dial takes the colour its entity brings, so a template or an automation can decide it. On the Switch key a lamp that is on shows the colour it shines in. Without a colour from outside, it is the usual orange (values: white). Order: colour ranges, then the colour you picked, then the one from outside.
+  - *How it works:* Home Assistant has no standard attribute for an entity's colour. HA-C reads `icon_color`, which several dashboard cards use, then `color`, then a lamp's light. The value can be "#59a028", "255,136,0", "rgb(255,136,0)" or a word like "red". On the Value key it colours the icon, or the gauge; on the Switch key also the icon of a device that is off, without the frame. Very dark colours are made a little brighter.
+  - **Another source** (settings window, Advanced, **Colour from outside**): another attribute, or another entity, e.g. a text helper your automation writes "red" into. That entity can also colour a key on MQTT.
+  - **MQTT:** `icon_color` or `color` in the state topic's JSON is taken as well (a zigbee2mqtt lamp's colour only while it is on), or a topic and field of your choice.
+
+  A template sensor that brings its own colour:
+
+  ```yaml
+  template:
+    - sensor:
+        - name: Kitchen window
+          state: "{{ states('sensor.kitchen_window_handle') }}"
+          attributes:
+            icon_color: "{{ '#59a028' if is_state('sensor.kitchen_window_handle', 'closed') else '#e30018' }}"
+  ```
 
 ## Your Stream Deck in Home Assistant
 

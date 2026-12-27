@@ -121,6 +121,25 @@ try {
     sim.press(multi);
     await sim.sleep(300);
     check("the next press goes on with the list", ha.count("cover.open_cover cover.b") === 2);
+    // Moved by something else, from between the states, with the command reported as the position first
+    delete goal["cover.b"];
+    pos["cover.b"] = 35;
+    stand("cover.b");
+    await sim.sleep(2000);
+    const between = text(multi);
+    ha.set("cover.b", "open", { current_position: 50 });
+    await sim.sleep(100);
+    const echo = text(multi);
+    ha.set("cover.b", "opening", { current_position: 50 });
+    ha.set("cover.b", "opening", { current_position: 36 });
+    await sim.sleep(500);
+    const way = text(multi);
+    check("between the states it keeps where it stood while it moves on", [between, echo, way].every((x) => x.includes("35 %") && !x.includes("Half") && !/opening/i.test(x)), [between, echo, way].map((x) => [...x.matchAll(/>([^<>]+)<\/text/g)].map((m) => m[1]).join("/")).join("  "));
+    await sim.snapshot(out, "4-between");
+    pos["cover.b"] = 100;
+    stand("cover.b");
+    await sim.sleep(2300);
+    check("and shows the state it arrives in", text(multi).includes("Open"));
     const opens = ha.count("cover.open_cover cover.garage");
     sim.press(gate);
     await sim.sleep(300);

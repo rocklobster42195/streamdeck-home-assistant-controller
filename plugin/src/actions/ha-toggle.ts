@@ -4,6 +4,7 @@
 import streamDeck from "@elgato/streamdeck";
 import { OptimisticStore } from "@rocklobster42195/streamdeck-kit";
 import { ha } from "../ha/connection";
+import { CoverPositions } from "../ha/cover-positions";
 import { CoverMotion, stoppable } from "../ha/covers";
 import { haMoving, haSwitchService, haSwitchState, movesSlowly, opensUp } from "../ha/entities";
 import type { SwitchState } from "../mqtt/switch-state";
@@ -12,7 +13,12 @@ const CONFIRM_MS = 3000;
 
 /** Shared by all keys and dials: a cover stopped with one of them goes on from any other. */
 export const covers = new CoverMotion();
-ha.onEntities((entities) => covers.track(entities));
+/** Where they really are, for the keys that show it. */
+export const coverPositions = new CoverPositions();
+ha.onEntities((entities) => {
+    covers.track(entities);
+    coverPositions.track(entities);
+});
 
 export class HaToggle {
     private readonly optimistic = new OptimisticStore<{ state: SwitchState }>();

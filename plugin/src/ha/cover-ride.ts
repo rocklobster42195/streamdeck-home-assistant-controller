@@ -43,6 +43,8 @@ export class CoverRide {
     private off = { by: 0, at: 0 };
     /** The movement the speed is measured on. */
     private run?: { p: number; at: number; way: number };
+    /** It says when it moves: then a position that changes while it stands is a command. */
+    private saysMoving = false;
     private readonly sent = new Map<number, number>();
 
     constructor(
@@ -76,13 +78,17 @@ export class CoverRide {
             this.model = { p: position, at: now, way: 0 };
             this.off = { by: 0, at: 0 };
         }
+        this.saysMoving ||= r.moving;
+        // It stands for a while: what comes now has nothing to do with the last movement
+        if (!r.moving && !this.model.way && !this.doubt && now - this.model.at >= DOUBT_MS) this.run = undefined;
         this.move(!r.moving ? 0 : r.state === "opening" ? 1 : -1);
         if (position !== this.raw) {
             this.raw = position;
             const echo = now - (this.sent.get(Math.round(position)) ?? -Infinity) < ECHO_MS;
             const near = Math.abs(position - this.expected()) <= (echo ? NEAR / 2 : NEAR) || (!echo && this.reachable(position));
             // Standing where it was sent to is an echo before it moved, and the arrival after
-            if (near && !(echo && !r.moving && !this.goal?.moved)) this.believe(position, now);
+            const beforeStart = !r.moving && (echo ? !this.goal?.moved : this.saysMoving && !this.run);
+            if (near && !beforeStart) this.believe(position, now);
             else this.doubt = { position, at: now };
         }
         // While it moves, it stays doubtful however long it lasts: some say nothing else until they arrive
@@ -99,6 +105,16 @@ export class CoverRide {
     /** The last position known for sure. */
     get known(): number | undefined {
         return this.trusted;
+    }
+
+    /** The last report may be only a command. */
+    get doubtful(): boolean {
+        return !!this.doubt;
+    }
+
+    /** It has stopped, but where is not certain yet. */
+    get arriving(): boolean {
+        return !!this.doubt && !!this.run && !this.model.way;
     }
 
     /** Where it is now, moving on between two reports. */

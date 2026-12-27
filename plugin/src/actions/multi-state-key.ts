@@ -8,6 +8,7 @@ import type { JsonObject } from "@elgato/utils";
 import { FrameTicker, OptimisticStore, renderMultiStateKey } from "@rocklobster42195/streamdeck-kit";
 import { mdiPath } from "@rocklobster42195/streamdeck-kit/mdi";
 import { mdiFan, mdiFormatListNumbered } from "@mdi/js";
+import type { HassEntity } from "home-assistant-js-websocket";
 import { ha } from "../ha/connection";
 import { coverCall, coverIndex, coverText, stoppable } from "../ha/covers";
 import { domainOf, haName, haSelectService, opensUp } from "../ha/entities";
@@ -19,7 +20,7 @@ import { ACCENT, dimmed } from "../render/svg";
 import { renderArmedKey } from "../render/armed-key";
 import { pulseAt, renderKeyHint } from "../render/switch-key";
 import { Armed } from "./armed";
-import { covers } from "./ha-toggle";
+import { coverPositions, covers } from "./ha-toggle";
 import { TopicKey, type KeyInstance, type TopicKeySettings } from "./topic-key";
 
 export type MultiStateKeySettings = TopicKeySettings & {
@@ -56,12 +57,17 @@ export class MultiStateKey extends TopicKey<MultiStateKeySettings> {
     private readonly movingSince = new Map<string, number>();
     /** The state before the movement: shown until it has arrived. */
     private readonly settled = new Map<string, number>();
+    /** Its text when that was none of the states ("37 %"). */
+    private readonly settledText = new Map<string, string | undefined>();
     private readonly ticker = new FrameTicker(100);
 
     protected override readonly haCapable = true;
 
     constructor() {
         super("multi-state");
+        coverPositions.onSettled((id) => {
+            for (const inst of this.instances.values()) if (this.isCover(inst) && inst.settings.entityId === id) this.render(inst);
+        });
     }
 
     protected override topicsOf(s: MultiStateKeySettings): (string | undefined)[] {
@@ -85,17 +91,23 @@ export class MultiStateKey extends TopicKey<MultiStateKeySettings> {
         return this.source(inst) === "ha" && domainOf(inst.settings.entityId ?? "") === "cover";
     }
 
+    /** The cover, without the commands some integrations report as its position. */
+    private cover(inst: KeyInstance<MultiStateKeySettings>): HassEntity | undefined {
+        const e = this.entity(inst);
+        return e && coverPositions.real(e);
+    }
+
     /** On its way: HA says so, or it was just asked to go. */
     private moving(inst: KeyInstance<MultiStateKeySettings>): boolean {
         if (!this.isCover(inst) || this.isOffline(inst)) return false;
-        return covers.moving(inst.settings.entityId!) || this.current(inst) !== this.coverReported(inst);
+        return onTheWay(inst.settings.entityId!) || this.current(inst) !== this.coverReported(inst);
     }
 
     /** The state the cover is in; while it moves, the one this key sent it to, else the end it moves towards. */
     private coverReported(inst: KeyInstance<MultiStateKeySettings>): number {
-        const e = this.entity(inst);
+        const e = this.cover(inst);
         const target = this.targets.get(inst.id);
-        if (e && covers.moving(e.entity_id)) {
+        if (e && onTheWay(e.entity_id)) {
             if (target && !target.done && (target.moved || Date.now() - target.at < START_MS)) {
                 target.moved = true;
                 return target.index;
@@ -131,6 +143,7 @@ export class MultiStateKey extends TopicKey<MultiStateKeySettings> {
         const index = this.current(inst);
         if (this.moving(inst)) return this.settled.get(inst.id) ?? index;
         this.settled.set(inst.id, index);
+        this.settledText.set(inst.id, this.isCover(inst) ? coverText(this.cover(inst)) : undefined);
         return index;
     }
 
@@ -195,6 +208,7 @@ export class MultiStateKey extends TopicKey<MultiStateKeySettings> {
         this.ticker.stop(inst.id);
         this.movingSince.delete(inst.id);
         this.settled.delete(inst.id);
+        this.settledText.delete(inst.id);
         this.targets.delete(inst.id);
         this.armed.forget(inst.id);
         clearTimeout(this.revertTimers.get(inst.id));
@@ -215,10 +229,10 @@ export class MultiStateKey extends TopicKey<MultiStateKeySettings> {
         const index = this.shown(inst);
         const o = index >= 0 ? options[index] : undefined;
         const since = this.movingSince.get(inst.id);
-        // A cover standing between two states: known, but none of the dots, so no question mark
-        const between = !o && this.isCover(inst) ? coverText(this.entity(inst)) : undefined;
+        // A cover between two states, standing or where it left from: known, but none of the dots, so no question mark
+        const between = !o && this.isCover(inst) ? this.settledText.get(inst.id) : undefined;
         // Home Assistant's icon while a cover moves is an arrow; the key keeps that of the state it shows
-        const coverEnd = this.isCover(inst) && o ? (o.value === "closed" || o.value === "0" ? "closed" : "open") : undefined;
+        const coverEnd = this.isCover(inst) && (o || between) ? (o?.value === "closed" || o?.value === "0" ? "closed" : "open") : undefined;
         const color = o?.color || (between ? "#c8c8cc" : ACCENT);
         const icon = mdiPath(o?.icon) ?? mdiPath(options.find((x) => x.icon)?.icon) ?? (fromHa ? haIconPath(this.entity(inst), [], coverEnd) : undefined) ?? mdiFan;
         if (this.armed.has(inst.id)) return renderArmedKey(icon, color, t("key.press_again"));
@@ -232,6 +246,11 @@ export class MultiStateKey extends TopicKey<MultiStateKeySettings> {
             colorCaption: s.colorCaption === true,
         });
     }
+}
+
+/** Moving, or just stopped and not yet certain where. */
+function onTheWay(entityId: string): boolean {
+    return covers.moving(entityId) || coverPositions.arriving(entityId);
 }
 
 /** An unknown reported value, short enough for the key. */

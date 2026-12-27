@@ -121,7 +121,9 @@ Lamps in Home Assistant light up in the cover colour of the music playing on you
 Switches nothing itself: it tells Home Assistant how it was used, and your automation does the rest. A key reports `press`, `double_press` and `long_press`; a dial also `rotate_left` and `rotate_right` with the number of `ticks`.
 
 1. Give the key a **name**. Home Assistant knows it by that; the same name on several pages is the same key.
-2. In the settings window, under **In Home Assistant**, copy the example. There is one for an automation (YAML) and one for the [JS Automations](https://github.com/rocklobster42195/ha-js_automations_addon) add-on:
+2. In the settings window, under **In Home Assistant**, copy the example. There is one for an automation (YAML) and one for the [JS Automations](https://github.com/rocklobster42195/ha-js_automations_addon) add-on.
+
+Automation (YAML):
 
 ```yaml
 triggers:
@@ -132,6 +134,15 @@ triggers:
       type: press
 ```
 
+JS Automations:
+
+```js
+ha.onEvent("ha_c_key_pressed", ({ data }) => {
+  if (data.key !== "Desk" || data.type !== "press") return;
+  ha.log("Desk: press");
+});
+```
+
 - **Recognise double presses** delays a single press by 0.3 seconds. Without it, a press is reported as soon as you let go.
 - A check mark confirms that Home Assistant got it, an exclamation mark on red says it didn't. A dial shows what it reported.
 - **As an entity:** the example uses it once it exists. With an MQTT broker that Home Assistant uses too, and **Show Stream Deck in Home Assistant** in Connections, each key is also an `event` entity (e.g. `event.stream_deck_desk`) on a device for its Stream Deck. Use either the entity or the event in an automation, not both, or it runs twice. When the computer comes back, the entity goes from `unavailable` to its last event; the example leaves that out. A renamed key gets a new entity, the old one goes; one you deleted goes after 90 days, or when you switch the option off.
@@ -140,7 +151,9 @@ triggers:
 
 <img src="screenshots/message.gif" width="176" alt="A Message key: the washing machine is done, then the garage has been open for ten minutes"/>
 
-Shows messages from your automations. A new one flashes for 3 seconds and stays until you press the key, or for the minutes you set. Several are kept, newest first, with a count in the corner; a press brings back the one before. Messages also arrive while another page is shown; they are gone after a restart of Stream Deck.
+Shows messages from your automations. A new one flashes for 3 seconds and stays until you press the key, or for the minutes you set. Several are kept, newest first, with a count in the corner; a press brings back the one before. Messages also arrive while another page is shown; they are gone after a restart of Stream Deck. The settings window has these examples to copy, too.
+
+Automation (YAML):
 
 ```yaml
 actions:
@@ -151,9 +164,31 @@ actions:
       color: "#F7A600"
 ```
 
+[JS Automations](https://github.com/rocklobster42195/ha-js_automations_addon) add-on:
+
+```js
+ha.fireEvent("ha_c_message", {
+  message: "The washing machine is done",
+  icon: "mdi:washing-machine",
+  color: "#F7A600",
+});
+```
+
 - **Only `message` is needed.** Also possible: `title`, `duration` (seconds), `tag` (replaces the message with the same tag) and `deck` (the Stream Deck's name; otherwise all).
 - **Clear a message:** send an empty `message` with its `tag`, e.g. once the garage door is closed again. Without a tag it clears all.
-- **Acknowledging:** when you take a message away with a press, Home Assistant gets the event `ha_c_message_acknowledged` with its `message`, `title`, `tag` and `deck`, e.g. to take back the reminder on your phone.
+- **Acknowledging:** when you take a message away with a press, Home Assistant gets the event `ha_c_message_acknowledged` with its `message`, `title`, `tag` and `deck`, e.g. to take back the reminder on your phone:
+
+  ```yaml
+  triggers:
+    - trigger: event
+      event_type: ha_c_message_acknowledged
+  ```
+
+  ```js
+  ha.onEvent("ha_c_message_acknowledged", ({ data }) => {
+    ha.log(data.message);
+  });
+  ```
 - **With MQTT:** each Stream Deck with a Message key also gets a `notify` entity, for `notify.send_message`, and an `event` entity that reports acknowledged messages.
 
 *How it works:* both actions use Home Assistant's event bus over the connection HA-C already has. Home Assistant only allows that for administrators, so the token has to belong to one. The `event` and `notify` entities come through MQTT discovery.

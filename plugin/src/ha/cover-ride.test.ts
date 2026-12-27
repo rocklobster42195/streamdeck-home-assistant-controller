@@ -76,6 +76,19 @@ describe("CoverRide", () => {
             expect(r.position()).toBe(end);
         }
     });
+    it("stopped by the user where it should be: that is believed at once, also when it was sent there", () => {
+        const { r, say, wait } = ride(75);
+        r.aim(100);
+        say(100);
+        expect(r.known).toBe(75);
+        say(75, "opening");
+        wait(9000);
+        r.drop();
+        wait(500);
+        say(100);
+        expect(r.known).toBe(100);
+        expect(r.arriving).toBe(false);
+    });
     it("knows the speed the next time", () => {
         const { speed } = replay(100, DOWN.map(([ms, w, v]) => [ms === 16480 ? 5480 : ms, w, v]));
         expect(speed.down).toBeGreaterThan(9);

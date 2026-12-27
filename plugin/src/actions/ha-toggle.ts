@@ -2,6 +2,7 @@
 // cover.open_cover, …), shows the new state at once and goes back if HA doesn't confirm within 3 s.
 // A press on a cover that is moving stops it; the next one sends it the other way.
 import streamDeck from "@elgato/streamdeck";
+import type { HassEntity } from "home-assistant-js-websocket";
 import { OptimisticStore } from "@rocklobster42195/streamdeck-kit";
 import { ha } from "../ha/connection";
 import { CoverPositions } from "../ha/cover-positions";
@@ -32,6 +33,12 @@ export function coverNow(entityId: string): { position: number; moving: boolean;
     return { position, moving, changing: moving || (transitions.enabled && ride.gliding) };
 }
 
+/** What HA says about the entity; for a cover without the commands some integrations report as its state. */
+function entity(id: string): HassEntity | undefined {
+    const e = ha.entities[id];
+    return e && coverPositions.real(e);
+}
+
 export class HaToggle {
     private readonly optimistic = new OptimisticStore<{ state: SwitchState }>();
     private readonly revertTimers = new Map<string, ReturnType<typeof setTimeout>>();
@@ -41,18 +48,18 @@ export class HaToggle {
 
     /** The state to show: HA's, or the one just asked for while it is unconfirmed. */
     state(id: string, entityId: string): SwitchState {
-        return this.optimistic.apply(id, { state: haSwitchState(ha.entities[entityId]) }).state;
+        return this.optimistic.apply(id, { state: haSwitchState(entity(entityId)) }).state;
     }
 
     /** A lock or cover on its way: HA says so, or it was just asked to and hasn't answered yet. */
     moving(id: string, entityId: string): boolean {
-        const e = ha.entities[entityId];
-        return haMoving(e) || (movesSlowly(entityId) && this.state(id, entityId) !== haSwitchState(e));
+        const e = entity(entityId);
+        return haMoving(e) || coverPositions.arriving(entityId) || (movesSlowly(entityId) && this.state(id, entityId) !== haSwitchState(e));
     }
 
     /** What the next press does. */
     next(id: string, entityId: string): "on" | "off" | "stop" {
-        const e = ha.entities[entityId];
+        const e = entity(entityId);
         const state = this.state(id, entityId);
         // Just asked to move counts as moving, before HA says so
         const asked = state !== haSwitchState(e);
@@ -64,7 +71,7 @@ export class HaToggle {
     /** Whether the next press unlocks a lock or opens a garage door or gate (ask first then). */
     opens(id: string, entityId: string): boolean {
         const next = this.next(id, entityId);
-        return next !== "stop" && opensUp(entityId, ha.entities[entityId], next === "on");
+        return next !== "stop" && opensUp(entityId, entity(entityId), next === "on");
     }
 
     /** Switch to the other state, or stop a moving cover; false when the entity can't be switched. `done` tells whether HA took it. */

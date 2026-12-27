@@ -87,7 +87,7 @@ export class CoverRide {
             const echo = now - (this.sent.get(Math.round(position)) ?? -Infinity) < ECHO_MS;
             const near = Math.abs(position - this.expected()) <= (echo ? NEAR / 2 : NEAR) || (!echo && this.reachable(position));
             // Standing where it was sent to is an echo before it moved, and the arrival after
-            const beforeStart = !r.moving && (echo ? !this.goal?.moved : this.saysMoving && !this.run);
+            const beforeStart = !r.moving && !this.goal?.moved && !this.run && (echo || this.saysMoving);
             if (near && !beforeStart) this.believe(position, now);
             else this.doubt = { position, at: now };
         }

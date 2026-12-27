@@ -20,7 +20,7 @@ import { livingOff, livingPosition } from "../transition/living";
 import { transitions } from "../transition/shared";
 import { atPosition } from "../transition/transition";
 import { Armed } from "./armed";
-import { coverNow, HaToggle } from "./ha-toggle";
+import { coverNow, coverPositions, HaToggle } from "./ha-toggle";
 import { Toggle } from "./toggle";
 import { TopicKey, type KeyInstance, type TopicKeySettings } from "./topic-key";
 
@@ -70,6 +70,9 @@ export class SwitchKey extends TopicKey<SwitchKeySettings> {
 
     constructor() {
         super("switch");
+        coverPositions.onChange((id) => {
+            for (const inst of this.instances.values()) if (this.source(inst) === "ha" && inst.settings.entityId === id) this.render(inst);
+        });
     }
 
     protected override topicsOf(s: SwitchKeySettings): (string | undefined)[] {

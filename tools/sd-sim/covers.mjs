@@ -44,11 +44,11 @@ const ha = await fakeHa(entities, ({ service, id, data }) => {
     else goal[id] = service === "open_cover" ? 100 : service === "close_cover" ? 0 : data.position;
 });
 const sim = await startSim({ language: "en", globalSettings: { haUrl: ha.url, haToken: "good-token" } });
-const states = [{ value: "open", label: "Open" }, { value: "50", label: "Half" }, { value: "closed", label: "Closed" }];
+const states = [{ value: "open", label: "Open", color: "#F7A600" }, { value: "50", label: "Half" }, { value: "closed", label: "Closed", color: "#6cc4ff" }];
 const text = (id) => decodeURIComponent(sim.state.slots.get(id).image ?? "").replace(/^data:image\/svg\+xml[^,]*;base64,(.*)$/s, (_, b) => Buffer.from(b, "base64").toString());
 const until = (id, p) => sim.waitFor(() => !(id in goal) && pos[id] === p, 8000, `${id} at ${p}`);
 try {
-    const key = sim.add("switch", { source: "ha", entityId: "cover.a" }, { column: 0 });
+    const key = sim.add("switch", { source: "ha", entityId: "cover.a", colorOn: "#F7A600", colorOff: "#6cc4ff" }, { column: 0 });
     const plain = sim.add("switch", { source: "ha", entityId: "cover.nostop" }, { column: 1 });
     const garage = sim.add("switch", { source: "ha", entityId: "cover.garage", askFirst: "always" }, { column: 2 });
     const multi = sim.add("multi-state", { source: "ha", entityId: "cover.b", states }, { column: 3 });
@@ -76,12 +76,32 @@ try {
     await sim.sleep(300);
     check("the next press opens it, not closes it further", ha.count("cover.open_cover cover.a") === 2 && ha.count("cover.close_cover cover.a") === 1);
     await until("cover.a", 100);
+    // The command comes back as the state at once (Homematic): the key keeps the colour of open on the way
+    await sim.sleep(1700);
+    sim.press(key);
+    delete goal["cover.a"];
+    ha.set("cover.a", "closed", { current_position: 0 });
+    const colours = [];
+    for (const wait of [100, 300]) {
+        await sim.sleep(wait);
+        colours.push(text(key).includes("#F7A600") && !text(key).includes("#6cc4ff"));
+        ha.set("cover.a", "closing", { current_position: 0 });
+    }
+    check("Switch: a command reported as the state changes no colour", colours.every(Boolean), colours.join(","));
+    pos["cover.a"] = 0;
+    stand("cover.a");
+    await sim.sleep(1900);
+    check("Switch: closed on arrival", text(key).includes("#6cc4ff") && !text(key).includes("#F7A600"));
+    const stops = ha.count("cover.stop_cover cover.a");
+    pos["cover.a"] = 100;
+    stand("cover.a");
+    await sim.sleep(1900);
     // A wall switch moves it, the key stops it
     goal["cover.a"] = 0;
     await sim.sleep(400);
     sim.press(key);
     await sim.sleep(300);
-    check("it also stops a movement started elsewhere", ha.count("cover.stop_cover cover.a") === 3);
+    check("it also stops a movement started elsewhere", ha.count("cover.stop_cover cover.a") === stops + 1);
 
     sim.press(plain);
     await sim.sleep(500);
@@ -179,6 +199,30 @@ try {
     pos["cover.b"] = 100;
     stand("cover.b");
     await sim.sleep(2300);
+    // Stopped just as it is up, then closed at once: it starts from "open", not from where it was before
+    const chooseNamed = async (name) => {
+        for (let i = 0; i < 4 && !(text(multi).includes(name) && text(multi).includes('stroke-width="5"')); i++) {
+            sim.press(multi);
+            await sim.sleep(80);
+        }
+        await sim.hold(multi, 600);
+    };
+    pos["cover.b"] = 75;
+    stand("cover.b");
+    await sim.sleep(2300);
+    await chooseNamed("Open");
+    await sim.sleep(1000);
+    sim.press(multi);
+    ha.set("cover.b", "open", { current_position: 100 });
+    pos["cover.b"] = 100;
+    delete goal["cover.b"];
+    await sim.sleep(100);
+    await chooseNamed("Closed");
+    await sim.sleep(300);
+    check("closed right after a stop at the top, it keeps the colour of open on the way", / %</.test(text(multi)) && text(multi).includes("#F7A600") && !text(multi).includes("#6cc4ff"), text(multi).slice(120, 420));
+    await until("cover.b", 0);
+    await sim.sleep(2300);
+    check("and takes the colour of closed on arrival", text(multi).includes("#6cc4ff") && text(multi).includes("Closed"));
     const opens = ha.count("cover.open_cover cover.garage");
     sim.press(gate);
     await sim.sleep(300);

@@ -2,7 +2,7 @@
 
 **Your smart home on your Stream Deck: it looks like Home Assistant, moves like the real thing, and works with MQTT too.**
 
-[![Latest, beta included](https://img.shields.io/github/v/release/rocklobster42195/streamdeck-home-assistant-controller?include_prereleases&label=latest&color=005DA0)](https://github.com/rocklobster42195/streamdeck-home-assistant-controller/releases)
+[![Latest release](https://img.shields.io/github/v/release/rocklobster42195/streamdeck-home-assistant-controller?label=latest&color=005DA0)](https://github.com/rocklobster42195/streamdeck-home-assistant-controller/releases/latest)
 [![Ko-fi](https://img.shields.io/badge/support-Ko--fi-FF5E5B?logo=ko-fi&logoColor=white)](https://ko-fi.com/rocklobster42195)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE)
 
@@ -67,13 +67,13 @@ And also:
 
 You need Stream Deck 7.1 or newer on Windows 10 or later, and Home Assistant or an MQTT broker. The plugin should also run on macOS 12 or later, but that hasn't been tested yet: [tell me](https://github.com/rocklobster42195/streamdeck-home-assistant-controller/issues/new/choose) how it goes.
 
-1. **Download** the `.streamDeckPlugin` file from the [latest release](https://github.com/rocklobster42195/streamdeck-home-assistant-controller/releases) and double-click it.
+1. **Download** the `.streamDeckPlugin` file from the [latest release](https://github.com/rocklobster42195/streamdeck-home-assistant-controller/releases/latest) and double-click it.
 2. **Drag a Switch key** onto your Stream Deck, press **Set up …** and enter your Home Assistant address and a long-lived access token ([where to get it](docs/connections.md#connecting-to-home-assistant)). You do this once for all keys.
 3. **Type a name or a room**, e.g. "living room", and click the device. Done.
 
 Everything else is optional and waits behind **More settings …**.
 
-**Status:** beta, in daily use on a Stream Deck +. In English and German.
+**Status:** stable, in daily use on a Stream Deck +. In English and German.
 
 ## Actions
 
@@ -132,7 +132,7 @@ Home Assistant Controller is one of a small family of Stream Deck plugins. They 
 | ![Music Assistant Controller](https://img.shields.io/badge/%20%20%20-009FDF?style=flat-square) | [Music Assistant Controller](https://github.com/rocklobster42195/streamdeck-music-assistant-controller) | your Music Assistant server and its players | beta |
 | ![System Audio Controller](https://img.shields.io/badge/%20%20%20-E14190?style=flat-square) | [System Audio Controller](https://github.com/rocklobster42195/streamdeck-system-audio-controller) | your computer's sound: volume, apps, microphone | beta |
 | ![X-Air Controller](https://img.shields.io/badge/%20%20%20-00ACA8?style=flat-square) | [X-Air Controller](https://github.com/rocklobster42195/streamdeck-xair-controller) | Behringer X-Air and Midas mixers | alpha |
-| ![Home Assistant Controller](https://img.shields.io/badge/%20%20%20-005DA0?style=flat-square) | **Home Assistant Controller** (this plugin) | your smart home, also over MQTT | beta |
+| ![Home Assistant Controller](https://img.shields.io/badge/%20%20%20-005DA0?style=flat-square) | **Home Assistant Controller** (this plugin) | your smart home, also over MQTT | stable |
 
 What they have in common:
 

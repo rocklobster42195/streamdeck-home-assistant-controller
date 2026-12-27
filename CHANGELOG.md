@@ -4,6 +4,10 @@ All notable changes to the Home Assistant Controller are documented here.
 
 ## [Unreleased]
 
+## [0.1.2] — 2026-12-27
+
+The first stable version.
+
 ### Fixed
 - **After a restart of Home Assistant, some states showed in English** ("open" instead of "Offen"), and keys showed the wrong icon (a closed garage for an open one). Home Assistant takes connections before all its integrations are loaded, and the plugin asked for their texts and icons too early. It keeps the ones it has now, and reads them again once Home Assistant has started.
 

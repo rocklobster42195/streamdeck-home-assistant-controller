@@ -121,10 +121,10 @@ Sets a value by turning: a lamp's brightness, a thermostat's setpoint, a blind's
 | Lights (Home Assistant): long tap | Saves how the lamp is now as its preset |
 
 - **Looks:**
-  - **Open ring** (the default, as Home Assistant draws its cards): a handle on the value you set, a dot where the device is.
-  - **Half circle** (filled up to where the device is, with a marker on the value you set), **ring** and **pie** (with a dot where the device is).
+  - **Open ring** (the default, much like Home Assistant's cards): text in the middle of the ring.
+  - **Half circle**, **ring** and **pie**.
   - **Bar:** Stream Deck's own layout, like Elgato's dials: name, icon, value and a bar in the lamp's colour or your colour ranges. The touch strip's own background shows through; a Panorama effect isn't shown on this dial.
-  - In every look the large number is what you set; where the device is stands small beside it: a thermostat's room temperature, a blind's position on its way.
+  - In every look the gauge fills up to where the device is; the white handle and the large number are what you set. They differ for a thermostat (filled up to the room temperature) and for a blind on its way (it fills after the handle); where the device is then stands small beside the large number. The bar has no handle: it shows what you set while you turn, then where the device is.
 - **Blinds and covers** (Home Assistant) keep the position you asked for until they have arrived, with where they are now under it. Moved by a wall switch, the dial shows only where the blind is and its icon pulses. *How it works:* Home Assistant reports a position every few seconds; in between, the dial moves on at the same speed.
 - **It glides** to a value that changes elsewhere; while you turn, it follows at once. **Animations** in the settings window under Advanced switches this off, for all keys and dials.
 - **Settings mode for lamps** (Home Assistant): hold the push to set what the lamp can do: colour temperature, hue, saturation and its effects. Turn to change, push for the next one (in the list of effects a push starts the marked one), tap to go back; after 10 seconds the dial goes back by itself. A lamp that only dims has no settings mode.

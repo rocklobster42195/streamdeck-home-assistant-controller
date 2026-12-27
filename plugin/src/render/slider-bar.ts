@@ -46,10 +46,15 @@ function valueText(v: Omit<SliderView, "look">): string {
     return unit ? `${number}${unit === "%" ? "" : " "}${unit}` : number;
 }
 
+/** The bar has no handle: it shows what is set while the user turns, then where the device is. */
+export function barValue(v: Omit<SliderView, "look">): number | undefined {
+    return v.adjusting ? v.setpoint : (v.actual ?? v.under ?? v.setpoint);
+}
+
 export function renderSliderBar(v: Omit<SliderView, "look">): SliderBarFeedback {
     const dim = v.offline || v.off;
     const value = valueText(v);
-    const drawn = v.setpoint === undefined ? undefined : (v.drawnSetpoint ?? v.setpoint);
+    const drawn = barValue(v) === undefined ? undefined : (v.drawnFill ?? barValue(v));
     const label = v.label?.trim() ?? "";
     // A thermostat's mode has its place behind the name
     const mode = v.actualText !== undefined && !dim ? v.status : undefined;

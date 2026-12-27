@@ -25,9 +25,24 @@ describe("Slider dial", () => {
     it.each(LOOKS)("%s: a cover moved elsewhere pulses, also with a name", (look) => {
         expect(svg(renderSliderDial({ ...blind, look, under: undefined, underText: undefined }))).toContain('<g opacity="0.5">');
     });
+    it.each(["open", "ring", "pie"] as const)("%s: fills up to where the device is, the handle is on what is set", (look) => {
+        const at = (v: Partial<SliderView>) => {
+            const s = svg(renderSliderDial({ ...blind, look, underText: "x", setpointText: "x", ...v }));
+            const knob = /<circle [^>]*r="6.5"[^>]*>/.exec(s)?.[0];
+            return { knob, rest: s.replace(knob ?? "", "") };
+        };
+        const a = at({});
+        const target = at({ setpoint: 90 });
+        const position = at({ under: 60 });
+        expect(a.knob).toBeDefined();
+        expect(target.knob).not.toBe(a.knob);
+        expect(target.rest).toBe(a.rest);
+        expect(position.knob).toBe(a.knob);
+        expect(position.rest).not.toBe(a.rest);
+    });
     it("draws the gauge where it glides, the number stays", () => {
         const still = renderSliderDial({ ...blind, under: undefined });
-        const gliding = renderSliderDial({ ...blind, under: undefined, drawnSetpoint: 40 });
+        const gliding = renderSliderDial({ ...blind, under: undefined, drawnSetpoint: 40, drawnFill: 40 });
         expect(gliding).not.toBe(still);
         expect(texts({ ...blind, under: undefined, drawnSetpoint: 40 })).toEqual(texts({ ...blind, under: undefined }));
     });

@@ -20,6 +20,9 @@ describe("renderSliderBar", () => {
         expect(f.title).toBe("Desk · Heizen");
         expect(f.value.value).toBe("19,4 → 21,5 °C");
         expect(f.value.font.size).toBeLessThan(24);
+        // The bar: the room temperature, while turning the setpoint
+        expect(f.indicator.value).toBe(58);
+        expect(renderSliderBar({ ...t, adjusting: true }).indicator.value).toBe(66);
         expect(renderSliderBar({ ...t, adjusting: true }).value).toEqual({ value: "21,5 °C", font: { size: 24, weight: 600 } });
     });
     it("off and offline empty the bar", () => {

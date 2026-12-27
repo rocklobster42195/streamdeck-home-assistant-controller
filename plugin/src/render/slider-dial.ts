@@ -1,11 +1,12 @@
-// The Slider dial's display (200×100). In every look the large number is what the dial sets. Where
-// the device is comes second, small: a thermostat's room temperature, or a cover's position while it
-// is on its way. "Half": a half circle with the colour ranges; the arc fills up to where the device
-// is, a marker shows what is set. "Ring": MA-C's ring on the left, the name and value on the right,
-// "Pie": Sonos Controller's pie in the same place, both with a dot where the device is. "Open" (the
-// default, as Home Assistant's cards): the kit's ring open at the bottom with a handle on what is
-// set and a dot where the device is, which is also written in the gap. Off (what a push switches is
-// off): dimmed with "Off". Offline: dimmed with a cloud badge.
+// The Slider dial's display (200×100). One rule for every look: the gauge fills up to where the
+// device is, a white handle marks what the dial sets, which is also the large number. The two differ
+// for a thermostat (room temperature) and for a cover on its way; where the device is then stands
+// small beside the large number. Everything else has one value, for both.
+// "Open" (the default): the kit's ring open at the bottom, text inside. "Half": a half circle with
+// the colour ranges and a pointer instead of the handle. "Ring": MA-C's ring on the left, the name
+// and value on the right; "Pie": Sonos Controller's pie in the same place; these two only get the
+// handle when the values differ. Off (what a push switches is off): dimmed with "Off". Offline:
+// dimmed with a cloud badge.
 import { arc, dialOfflineBadge, escapeXml, halfArc, halfArcPosition, measureArialWidth, mdi, openRing, pie, scrimDisc, scrimText, stripImage, text, zoneColor, type Zones } from "@rocklobster42195/streamdeck-kit";
 import { localNumber } from "../format";
 
@@ -24,7 +25,7 @@ export type SliderView = {
     pulse?: number;
     /** Where the gauge draws the values while it glides to them; the values themselves when unset. */
     drawnSetpoint?: number;
-    drawnSecond?: number;
+    drawnFill?: number;
     unit?: string;
     label?: string;
     icon?: string;
@@ -71,13 +72,16 @@ export function renderSliderDial(v: SliderView): string {
 }
 
 type Shown = {
-    /** What is set and where the device is (if that is something else), as the gauge draws them. */
+    /** What is set and where the device is, as the gauge draws them. */
     set?: number;
-    second?: number;
+    fill?: number;
+    /** They are two values (thermostat, cover on its way). */
+    two: boolean;
     big: string;
     small?: string;
-    /** The setpoint's colour. */
+    /** The colours of the large number and of the filled part, each by its own value. */
     color: string;
+    fillColor: string;
 };
 
 /** What is set (large) and where the device is (small). */
@@ -86,12 +90,16 @@ function shown(v: SliderView): Shown {
     const withUnit = (t: string | undefined) => (t === undefined ? "–" : unit ? `${t} ${unit}` : t);
     const second = v.actual ?? v.under;
     const set = v.setpoint === undefined ? undefined : (v.drawnSetpoint ?? v.setpoint);
+    const fill = (second ?? v.setpoint) === undefined ? undefined : (v.drawnFill ?? second ?? v.setpoint);
+    const color = (n: number | undefined) => (v.offline || v.off ? DIM : n === undefined ? SOFT : zoneColor(n, v.zones));
     return {
         set,
-        second: second === undefined ? undefined : (v.drawnSecond ?? second),
+        fill,
+        two: second !== undefined,
         big: withUnit(v.setpointText),
         small: second === undefined ? undefined : withUnit(v.actual !== undefined ? v.actualText : v.underText),
-        color: v.offline || v.off ? DIM : set === undefined ? SOFT : zoneColor(set, v.zones),
+        color: color(set),
+        fillColor: color(fill),
     };
 }
 
@@ -101,11 +109,14 @@ function icon(v: SliderView, x: number, y: number, size: number): string {
     return v.pulse === undefined ? i : `<g opacity="${v.pulse}">${i}</g>`;
 }
 
-/** A dot on a circle, `f` (0–1) of the way round clockwise from the top. */
-function dotOnCircle(cx: number, cy: number, r: number, f: number): string {
-    const a = 2 * Math.PI * f;
-    return `<circle cx="${(cx + r * Math.sin(a)).toFixed(1)}" cy="${(cy - r * Math.cos(a)).toFixed(1)}" r="5" fill="${SOFT}" stroke="#0a0a0a" stroke-width="2"/>`;
+/** The handle on a circle, at `turn` (0–1) of the way round clockwise from the top. */
+function handle(cx: number, cy: number, r: number, turn: number, dim = false): string {
+    const a = 2 * Math.PI * turn;
+    return `<circle cx="${(cx + r * Math.sin(a)).toFixed(1)}" cy="${(cy - r * Math.cos(a)).toFixed(1)}" r="6.5" fill="${dim ? "#8a8a90" : "#ffffff"}" stroke="#0a0a0a" stroke-width="2"/>`;
 }
+
+/** The kit's open ring starts at the bottom left and goes three quarters round. */
+const openTurn = (f: number) => 0.625 + 0.75 * f;
 
 function half(v: SliderView): string[] {
     const dim = v.offline || v.off;
@@ -121,8 +132,8 @@ function half(v: SliderView): string[] {
         width: 10,
         min: v.min,
         max: v.max,
-        value: dim ? undefined : (s.second ?? s.set),
-        target: s.second !== undefined && !dim ? s.set : undefined,
+        value: dim ? undefined : s.fill,
+        target: s.two && !dim ? s.set : undefined,
         zones: v.zones,
         zoneOpacity: dim ? 0.15 : 0.35,
         marker: v.adjusting ? "#ffffff" : "#e8e8ec",
@@ -154,9 +165,9 @@ function half(v: SliderView): string[] {
 function ring(v: SliderView): string[] {
     const dim = v.offline || v.off;
     const s = shown(v);
-    const pos = s.set !== undefined ? halfArcPosition(s.set, v.min, v.max) : 0;
-    const parts = [...rightColumnScrims(v, s), ...arc(46, 50, 34, dim ? 0 : pos, s.color, { width: 8 })];
-    if (s.second !== undefined && !dim) parts.push(dotOnCircle(46, 50, 34, halfArcPosition(s.second, v.min, v.max)));
+    const pos = s.fill !== undefined ? halfArcPosition(s.fill, v.min, v.max) : 0;
+    const parts = [...rightColumnScrims(v, s), ...arc(46, 50, 34, dim ? 0 : pos, s.fillColor, { width: 8 })];
+    if (s.two && s.set !== undefined && !dim) parts.push(handle(46, 50, 34, halfArcPosition(s.set, v.min, v.max)));
     if (v.icon) parts.push(icon(v, 32, 36, 28));
     else parts.push(text(46, 56, `${Math.round(pos * 100)}%`, { size: 15, color: dim ? DIM : "#ffffff", weight: "bold", anchor: "middle" }));
     const x = 92;
@@ -196,10 +207,8 @@ function bigNumber(value: string, unit: string | undefined, y: number, color: st
 }
 
 /**
- * The open ring (HA's style). With an actual value it is a thermostat: the ring fills up to the
- * setpoint with a handle on it, a dot marks the room temperature, which is also written in the gap.
- * Otherwise the ring shows the value (brightness, position, volume) with a handle; while off it
- * says so large.
+ * The open ring. Where the device is, if that is something else than what is set, is written in the
+ * gap. A thermostat that is off says so small above its setpoint, everything else large.
  */
 function open(v: SliderView): string[] {
     const dim = v.offline || v.off;
@@ -209,7 +218,8 @@ function open(v: SliderView): string[] {
         // Over an effect: dark inside the ring and behind the name, the effect stays visible around them
         v.background ? scrimDisc(RING.cx, RING.cy, RING.r + 6) : "",
         v.background && v.label?.trim() ? scrimText(4, 16, v.label.trim(), 12, { maxWidth: 52 }) : "",
-        ...openRing({ ...RING, min: v.min, max: v.max, value: s.set, dot: s.second, zones: v.zones, handle: true, dim }),
+        ...openRing({ ...RING, min: v.min, max: v.max, value: s.fill, zones: v.zones, dim }),
+        s.set === undefined ? "" : handle(RING.cx, RING.cy, RING.r, openTurn(halfArcPosition(s.set, v.min, v.max)), dim),
     ];
     const unit = v.unit?.trim();
     const top = v.off && thermostat ? v.offText : v.status;
@@ -229,9 +239,9 @@ function open(v: SliderView): string[] {
 function pieLook(v: SliderView): string[] {
     const dim = v.offline || v.off;
     const s = shown(v);
-    const pos = s.set !== undefined ? halfArcPosition(s.set, v.min, v.max) : 0;
-    const parts = [...rightColumnScrims(v, s), ...pie(46, 50, 36, dim ? 0 : pos, s.color)];
-    if (s.second !== undefined && !dim) parts.push(dotOnCircle(46, 50, 36, halfArcPosition(s.second, v.min, v.max)));
+    const pos = s.fill !== undefined ? halfArcPosition(s.fill, v.min, v.max) : 0;
+    const parts = [...rightColumnScrims(v, s), ...pie(46, 50, 36, dim ? 0 : pos, s.fillColor)];
+    if (s.two && s.set !== undefined && !dim) parts.push(handle(46, 50, 36, halfArcPosition(s.set, v.min, v.max)));
     const x = 92;
     if (v.status) parts.push(text(x, 13, v.status, { size: 11, color: dim ? DIM : SOFT, maxWidth: 104 }));
     if (v.label?.trim()) parts.push(text(x, 30, v.label.trim(), { size: 14, color: dim ? DIM : SOFT, maxWidth: 104 }));

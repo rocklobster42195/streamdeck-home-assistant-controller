@@ -39,7 +39,7 @@ import { numberSetting, shownValue, zonesOf } from "../mqtt/value-state";
 import { showDial } from "../night/screen";
 import { Needle } from "../render/needle";
 import { pulseAt } from "../render/switch-key";
-import { BAR_LAYOUT, renderSliderBar, type SliderBarFeedback } from "../render/slider-bar";
+import { BAR_LAYOUT, barValue, renderSliderBar, type SliderBarFeedback } from "../render/slider-bar";
 import { renderSliderAsk, renderSliderDial, renderSliderMessage, type SliderView } from "../render/slider-dial";
 import { pressListenTopic, pressState, runPress, type PressSettings } from "./press-action";
 import { Armed } from "./armed";
@@ -120,9 +120,9 @@ type Instance = {
     lastImage?: string;
     /** When it was last drawn, for the slower animations. */
     drawnAt: number;
-    /** The gauge's two values, gliding: what is set, and where the device is. */
+    /** The gauge's two values, gliding: what is set, and how far it is filled. */
     setNeedle: Needle;
-    secondNeedle: Needle;
+    fillNeedle: Needle;
     /** A cover on its way (its target until it has arrived), and since when it moves. */
     ride: CoverRide;
     movingSince?: number;
@@ -270,7 +270,7 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
             confirmedUntil: 0,
             drawnAt: 0,
             setNeedle: new Needle(),
-            secondNeedle: new Needle(),
+            fillNeedle: new Needle(),
             ride: new CoverRide(),
             timers: [],
             device: ev.action.device.id,
@@ -659,11 +659,11 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
 
     /** Whether the picture changes by itself: the gauge glides, or a cover is on its way. */
     private animating(inst: Instance): boolean {
-        return inst.setNeedle.moving || inst.secondNeedle.moving || inst.ride.gliding || inst.ride.target !== undefined || inst.movingSince !== undefined;
+        return inst.setNeedle.moving || inst.fillNeedle.moving || inst.ride.gliding || inst.ride.target !== undefined || inst.movingSince !== undefined;
     }
 
     private frame(inst: Instance): boolean {
-        const gliding = inst.setNeedle.moving || inst.secondNeedle.moving;
+        const gliding = inst.setNeedle.moving || inst.fillNeedle.moving;
         if (gliding || Date.now() - inst.drawnAt >= SLOW_FRAME_MS - 10) this.render(inst);
         return this.animating(inst);
     }
@@ -674,9 +674,10 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
         const of = [s.source, s.entityId, s.stateTopic, s.field, s.look, v.min, v.max].join("|");
         const move = { of, span: v.max - v.min, jump: v.adjusting || !transitions.enabled };
         const drawnSetpoint = inst.setNeedle.at(v.setpoint, { ...move, follow });
-        // A cover's position moves steadily by itself; a room temperature glides, also while the setpoint is turned
-        const drawnSecond = inst.secondNeedle.at(v.actual ?? v.under, { ...move, jump: !transitions.enabled || v.under !== undefined });
-        return draw(s, { ...v, drawnSetpoint, drawnSecond });
+        // Where the device is glides also while the user turns; a cover's position moves steadily by itself
+        const fill = s.look === "bar" ? barValue(v) : (v.actual ?? v.under ?? v.setpoint);
+        const drawnFill = inst.fillNeedle.at(fill, { ...move, jump: !transitions.enabled || (v.adjusting && fill === v.setpoint), follow: follow || (v.under !== undefined && fill === v.under) });
+        return draw(s, { ...v, drawnSetpoint, drawnFill });
     }
 
     /** A cover that is on its way, whoever moves it: where it is, and its icon's opacity. */

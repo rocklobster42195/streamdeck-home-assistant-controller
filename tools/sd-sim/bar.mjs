@@ -71,7 +71,7 @@ try {
     sim.rotate(gate, 6);
     ha.set("cover.blind", "opening", { current_position: 45 });
     await sim.sleep(1700);
-    check("a blind on its way shows both positions", f(gate).value.value === "45 → 70%" && f(gate).indicator.value === 70, f(gate).value.value);
+    check("a blind on its way shows both positions, the bar where it is", f(gate).value.value === "45 → 70%" && f(gate).indicator.value === 45, f(gate).value.value);
 } catch (e) {
     check(String(e), false);
 } finally {

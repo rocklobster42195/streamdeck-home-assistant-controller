@@ -11,7 +11,7 @@ All notable changes to the Home Assistant Controller are documented here.
 - **Slider dial: the gauge glides** to a value that changes elsewhere, e.g. a lamp switched by an automation. While you turn, it follows at once.
 
 ### Changed
-- **Slider dial: a thermostat's large number is the setpoint in every look**, the room temperature stands small beside it. Before, half circle, ring and pie showed them the other way round. Ring and pie now fill up to the setpoint, with a dot at the room temperature.
+- **Slider dial: a thermostat's large number is the setpoint in every look**, the room temperature stands small beside it. Before, half circle, ring and pie showed them the other way round. Every look fills up to the room temperature, with a white handle (half circle: a pointer) on the setpoint; the open ring filled up to the setpoint before.
 - **While a lock or cover moves, the key still shows the state it comes from**, pulsing, and changes with the animation once it has arrived. Before, it already showed where it was going. On the Multi-state key this includes the state's name.
 - **Switch key: with only an icon for on chosen, off gets the matching one** where there is a pair (a lit bulb and a dark one, an open garage and a closed one). Before, both looked the same.
 

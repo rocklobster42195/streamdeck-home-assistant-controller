@@ -36,7 +36,7 @@ export async function renderDeck(slots, dir, name = "deck") {
 }
 
 /** Key image (with title overlay) or touch-strip segment for one slot, as PNG. */
-async function renderSlot(slot) {
+export async function renderSlot(slot) {
     if (slot.controller === "Encoder") return renderEncoder(slot);
     const base = slot.image ? await imageToPng(slot.image, KEY, KEY) : await sharp({ create: { width: KEY, height: KEY, channels: 4, background: "#222" } }).png().toBuffer();
     if (!slot.title) return base;

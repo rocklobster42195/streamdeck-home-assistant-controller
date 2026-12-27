@@ -20,6 +20,7 @@ All notable changes to the Home Assistant Controller are documented here.
 - **Switch key: with only an icon for on chosen, off gets the matching one** where there is a pair (a lit bulb and a dark one, an open garage and a closed one). Before, both looked the same.
 
 ### Fixed
+- **The released plugin no longer opens a debug port** on your computer. It was left on from development; it listened only while Stream Deck was running.
 - **Multi-state key on a blind:** moved from a position that is none of the key's states, it showed "Opening" with a question mark. Now it shows how far it is. It also no longer takes a command for the position, as Homematic blinds report it.
 - **OpenDeck** (Stream Deck software for Linux): the settings now show the connection status and the device lists. Before, they stayed on "connecting…" with empty lists.
 

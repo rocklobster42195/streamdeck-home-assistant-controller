@@ -18,3 +18,4 @@ sim-out/
 **/*.sdPlugin/cache/
 old-prototype-installed/
 settings-import.json
+release/

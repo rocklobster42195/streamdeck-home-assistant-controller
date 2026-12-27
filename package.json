@@ -28,7 +28,7 @@
         "sim:colors": "node tools/sd-sim/colors.mjs sim-out",
         "sim:events": "node tools/sd-sim/events.mjs sim-out",
         "sim:covers": "node tools/sd-sim/covers.mjs sim-out",
-        "showcase": "DECKBUS_NAMESPACE=showcase node tools/sd-sim/showcase.mjs"
+        "showcase": "node tools/sd-sim/showcase.mjs"
     },
     "devDependencies": {
         "@tsconfig/node24": "^24.0.5",

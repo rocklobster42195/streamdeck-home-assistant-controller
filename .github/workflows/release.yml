@@ -30,16 +30,10 @@ jobs:
         run: npm run build
 
       - name: Pack plugin
-        run: npx streamdeck pack plugin/de.boriskemper.ha-controller.sdPlugin --force
-
-      - name: Rename package with version
-        # streamdeck pack always names the output after the plugin UUID, not the version — stable
-        # and beta releases would otherwise both produce an identically-named .streamDeckPlugin,
-        # which collides once downloaded locally (can't tell them apart, one silently overwrites
-        # the other).
-        run: mv de.boriskemper.ha-controller.streamDeckPlugin "de.boriskemper.ha-controller-${{ github.event.release.tag_name }}.streamDeckPlugin"
+        # Without the debug port of the development manifest, and named after the release
+        run: node tools/pack.mjs "${{ github.event.release.tag_name }}"
 
       - name: Upload release asset
         uses: softprops/action-gh-release@v2
         with:
-          files: de.boriskemper.ha-controller-*.streamDeckPlugin
+          files: release/de.boriskemper.ha-controller-*.streamDeckPlugin

@@ -190,6 +190,13 @@ export async function startSim({ globalSettings = {}, language = "de", verbose =
             send({ event: "dialDown", action: slot.action, context, device: DEVICE.id, payload: payload(slot) });
             send({ event: "dialUp", action: slot.action, context, device: DEVICE.id, payload: payload(slot) });
         },
+        /** Push the dial and hold it for `ms`. */
+        async dialHold(context, ms) {
+            const slot = state.slots.get(context);
+            send({ event: "dialDown", action: slot.action, context, device: DEVICE.id, payload: payload(slot) });
+            await new Promise((r) => setTimeout(r, ms));
+            send({ event: "dialUp", action: slot.action, context, device: DEVICE.id, payload: payload(slot) });
+        },
         touch(context, hold = false) {
             const slot = state.slots.get(context);
             send({ event: "touchTap", action: slot.action, context, device: DEVICE.id, payload: payload(slot, { hold, tapPos: [100, 50] }) });

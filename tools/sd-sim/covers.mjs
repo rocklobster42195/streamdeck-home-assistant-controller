@@ -146,7 +146,7 @@ try {
     check("dial: the target stays large while it moves", dials.every((d) => texts(d).some((t) => t.startsWith("70"))) && "cover.d" in goal, dials.map((d) => texts(d).join("/")).join("  "));
     check("dial: the position counts up under it", [...seen].filter((t) => / %$/.test(t)).length >= 4, [...seen].join(","));
     await until("cover.d", 70);
-    await sim.sleep(900);
+    await sim.sleep(1900);
     check("dial: arrived, only the position is left", dials.every((d) => texts(d).filter((t) => /^70/.test(t)).length === 1 && !texts(d).some((t) => /^6\d/.test(t))), texts(dials[1]).join("/"));
     const rest = strip(dials[0]);
     await sim.sleep(500);
@@ -156,6 +156,25 @@ try {
     await sim.sleep(700);
     await sim.snapshot(out, "3-dials-moved-elsewhere");
     check("dial: moved elsewhere, it shows only where it is, with a pulsing icon", dials.every((d) => texts(d).filter((t) => /^\d+ ?%/.test(t)).length === 1 && /<g opacity="0?\.\d+"/.test(strip(d))), dials.map((d) => texts(d).join("/")).join("  "));
+    // An integration that reports the command as the position first (Homematic): the dial doesn't fall for it
+    delete goal["cover.d"];
+    pos["cover.d"] = 100;
+    stand("cover.d");
+    await sim.sleep(2500);
+    const shownAt = [];
+    sim.rotate(dials[1], -5);
+    ha.set("cover.d", "open", { current_position: 50 });
+    for (const [p, ms] of [[50, 200], [98, 1200]]) {
+        ha.set("cover.d", "closing", { current_position: p });
+        for (let t = 0; t < ms; t += 50) {
+            await sim.sleep(50);
+            shownAt.push(...texts(dials[1]).slice(1).filter((x) => / %$/.test(x)).map((x) => parseInt(x)));
+        }
+    }
+    check("dial: a command reported as the position is no position", shownAt.length > 10 && Math.min(...shownAt) >= 60 && texts(dials[1])[0].startsWith("50"), shownAt.join(","));
+    delete goal["cover.d"];
+    goal["cover.d"] = 0;
+    await sim.sleep(600);
     // A push stops it; the next one goes up again with 100 % as the target
     sim.dialPress(dials[0]);
     await sim.sleep(500);
@@ -164,7 +183,7 @@ try {
     await sim.sleep(600);
     check("dial: the next push has a target", texts(dials[0]).some((t) => t.startsWith("100")), texts(dials[0]).join("/"));
     sim.dialPress(dials[0]);
-    await sim.sleep(700);
+    await sim.sleep(2000);
     check("dial: stopped on the way it shows where it stands", texts(dials[0]).some((t) => t.startsWith(String(pos["cover.d"]))) && !texts(dials[0]).some((t) => t.startsWith("100")), `at ${pos["cover.d"]}: ${texts(dials[0]).join("/")}`);
 } catch (e) {
     check(String(e), false);

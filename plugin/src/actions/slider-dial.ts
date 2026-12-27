@@ -23,7 +23,7 @@ import { mdiKnob } from "@mdi/js";
 import type { HassEntity } from "home-assistant-js-websocket";
 import { ha } from "../ha/connection";
 import { haDial, modeCall, nextMode, type HaDial } from "../ha/dial";
-import { CoverRide } from "../ha/cover-ride";
+import { CoverRide, newCoverSpeed, type CoverSpeed } from "../ha/cover-ride";
 import { Accelerator } from "../ha/acceleration";
 import { DialMode } from "../ha/dial-mode";
 import { activeEffect, effectCall, effectList, isSnapshot, levelCall, levelSpec, lightColor, lightHs, lightInfo, lightLevels, lightSnapshot, snapshotCall, type HaCall, type LightLevel } from "../ha/light";
@@ -158,6 +158,8 @@ const KELVIN_PACE = 8;
 const LONG_PUSH_MS = 500;
 /** A picture this often while the gauge glides; a moving cover and its pulsing icon need fewer. */
 const GLIDE_FRAME_MS = 40;
+/** How fast each cover moves, learned while it does; shared by all dials and pages. */
+const coverSpeeds = new Map<string, CoverSpeed>();
 const SLOW_FRAME_MS = 100;
 const LEVEL_NAMES: Record<LightLevel, string> = { kelvin: "dial.kelvin", hue: "dial.hue", saturation: "dial.saturation", effect: "dial.effect" };
 
@@ -271,7 +273,7 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
             drawnAt: 0,
             setNeedle: new Needle(),
             fillNeedle: new Needle(),
-            ride: new CoverRide(),
+            ride: coverRide(ev.payload.settings.entityId),
             timers: [],
             device: ev.action.device.id,
             column: (ev.payload as { coordinates?: { column: number } }).coordinates?.column ?? 0,
@@ -318,7 +320,7 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
         const inst = this.instances.get(ev.action.id);
         if (!inst) return;
         if (ev.payload.settings.entityId !== inst.settings.entityId) {
-            inst.ride = new CoverRide();
+            inst.ride = coverRide(ev.payload.settings.entityId);
             inst.movingSince = undefined;
         }
         inst.settings = ev.payload.settings;
@@ -581,7 +583,8 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
         if (this.isCover(inst) && inst.ride.target !== undefined) return inst.ride.target;
         const s = inst.settings;
         const reported = this.fromHa(inst) ? this.dial(inst)?.value : shownValue(this.payload(s.stateTopic), s.field).number;
-        return this.optimistic.apply(inst.id, { value: reported }).value;
+        const known = this.isCover(inst) && reported !== undefined ? (inst.ride.known ?? reported) : reported;
+        return this.optimistic.apply(inst.id, { value: known }).value;
     }
 
     private payload(topic: string | undefined): string | undefined {
@@ -690,7 +693,7 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
             return undefined;
         }
         inst.movingSince ??= Date.now();
-        return { position: transitions.enabled ? inst.ride.position() : d?.value, pulse: pulseAt(Date.now() - inst.movingSince) };
+        return { position: transitions.enabled ? inst.ride.position() : inst.ride.known, pulse: pulseAt(Date.now() - inst.movingSince) };
     }
 
     /** The dial on an HA entity: range, unit and room temperature from HA, off while it is off. */
@@ -826,6 +829,12 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
 function draw(s: SliderDialSettings, v: Omit<SliderView, "look">): string | SliderBarFeedback {
     if (s.look === "bar") return renderSliderBar(v);
     return renderSliderDial({ ...v, look: s.look === "half" || s.look === "ring" || s.look === "pie" ? s.look : "open" });
+}
+
+function coverRide(entityId = ""): CoverRide {
+    const speed = coverSpeeds.get(entityId) ?? newCoverSpeed();
+    coverSpeeds.set(entityId, speed);
+    return new CoverRide(Date.now, speed);
 }
 
 function levelKey(id: string, level: LightLevel): string {

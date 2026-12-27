@@ -17,6 +17,15 @@ describe("the pictures on the way", () => {
         expect(takeApart("data:image/png;base64,xx")).toBeUndefined();
     });
 
+    it("without a ground, old texts fade out themselves; what stays the same stands still", () => {
+        const at = (v: string) => takeApart(key(false, mdiAccount, mdiHeart, v))!;
+        const other = svg(between(at("1"), takeApart(key(true, mdiAccount, mdiHeart, "2"))!, 0.25, true));
+        expect(other).toContain('<g opacity="0.75">');
+        expect(other).toContain('<g opacity="0.25">');
+        const same = svg(between(at("1"), { ...takeApart(key(true))!, rest: at("1").rest }, 0.25, true));
+        expect(same.match(/Desk/g)).toHaveLength(1);
+    });
+
     it("any icon zooms through: the old one leaves, then the new one comes", () => {
         const [a, b] = [takeApart(key(false))!, takeApart(key(true))!];
         expect(transitionMs(a, b)).toBe(350);

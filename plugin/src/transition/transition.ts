@@ -67,8 +67,11 @@ export function transitionMs(from: Parsed, to: Parsed): number {
     return livingIcon(from.icon.path, to.icon.path) ? LIVING_MS : ZOOM_MS;
 }
 
-/** The picture on the way, `p` from 0 (the old one) to 1 (the new one). */
-export function between(from: Parsed, to: Parsed, p: number): string {
+/**
+ * The picture on the way, `p` from 0 (the old one) to 1 (the new one). `bare`: the keys have no ground
+ * that would hide the old texts under the new ones, so they fade out themselves.
+ */
+export function between(from: Parsed, to: Parsed, p: number, bare = false): string {
     const a = from.icon!;
     const b = to.icon!;
     const color = mixColor(a.color, b.color, p);
@@ -85,7 +88,9 @@ export function between(from: Parsed, to: Parsed, p: number): string {
         const come = clamp((p - 0.35) / 0.65);
         icon = zoomed(a, 1 - 0.35 * leave, a.opacity * (1 - leave), color) + (come > 0 ? zoomed(b, 0.65 + 0.35 * spring(come), b.opacity * clamp(come * 2.5), color) : "");
     }
-    const svg = `${to.open}${from.rest}<g opacity="${n(p)}">${to.rest}</g>${icon}</svg>`;
+    const old = !bare ? from.rest : from.rest === to.rest ? "" : `<g opacity="${n(1 - p)}">${from.rest}</g>`;
+    const next = bare && from.rest === to.rest ? to.rest : `<g opacity="${n(p)}">${to.rest}</g>`;
+    const svg = `${to.open}${old}${next}${icon}</svg>`;
     return SVG + Buffer.from(svg).toString("base64");
 }
 
@@ -114,6 +119,8 @@ type Key = {
 export class Transitions {
     /** The user's setting. */
     enabled = true;
+    /** The keys' background is transparent. */
+    bare = false;
     private readonly keys = new Map<string, Key>();
     private readonly frames = new FrameTicker(FRAME_MS);
 
@@ -163,7 +170,7 @@ export class Transitions {
         const p = (this.now() - key.way.since) / key.way.ms;
         const [a, b] = [takeApart(key.way.from), takeApart(key.image)];
         if (p < 1 && a?.icon && b?.icon) {
-            key.draw(between(a, b, Math.max(0, p)));
+            key.draw(between(a, b, Math.max(0, p), this.bare));
             return true;
         }
         key.way = undefined;

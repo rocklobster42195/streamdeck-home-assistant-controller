@@ -50,6 +50,23 @@ describe("Night", () => {
         expect(svgOf((sent[0] as Record<string, string>)["full-canvas"])).toContain('opacity="0.5"');
     });
 
+    it("a transparent key is darkened with what is behind it, and keys follow when the background changes", () => {
+        let bare = false;
+        const n = new Night((key) => (bare ? uri('<svg viewBox="0 0 144 144"><path d="bare"/></svg>') : key));
+        const sent: Picture[] = [];
+        const send = async (p: Picture) => void sent.push(p);
+        void n.show("k", "deck", KEY, send);
+        const strip = { "full-canvas": KEY };
+        void n.show("d", "deck", strip, send);
+        bare = true;
+        n.redrawKeys();
+        expect(sent).toHaveLength(3);
+        expect(svgOf(sent[2])).toContain('d="bare"');
+        n.setLevel("deck", 0.4);
+        expect(svgOf(sent[3])).toBe('<svg viewBox="0 0 144 144"><path d="bare"/><rect x="0" y="0" width="144" height="144" fill="#000" opacity="0.6"/></svg>');
+        expect(svgOf((sent[4] as Record<string, string>)["full-canvas"])).toContain('d="M0"');
+    });
+
     it("the bar layout: its colours, and white again by day", () => {
         const { n, sent, send } = setup();
         const bar = { title: "Desk", icon: KEY, value: { value: "50%", font: { size: 24 } }, indicator: { value: 50, bar_fill_c: "#ff8800" } };

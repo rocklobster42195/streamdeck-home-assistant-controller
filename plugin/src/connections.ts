@@ -4,6 +4,7 @@
 // this file handles them: the PI sends a new one as a message and never gets one back.
 import streamDeck from "@elgato/streamdeck";
 import type { JsonObject } from "@elgato/utils";
+import { keyBackground, setKeyBackground } from "@rocklobster42195/streamdeck-kit";
 import { ha } from "./ha/connection";
 import { transitions } from "./transition/shared";
 import { configureHaDevice, deckEntities, haDeviceWill } from "./ha-device/device";
@@ -35,6 +36,8 @@ export type GlobalSettings = {
     haDevice?: boolean;
     /** "Symbole animieren": icons move when their state changes (on unless switched off). */
     animateIcons?: boolean;
+    /** The background of all keys: "black" (default) or "transparent". */
+    keyBackground?: string;
     /** Coverlicht keys that are on, so they go on after a restart (id → settings, last seen). */
     coverLights?: Record<string, { settings: JsonObject; seen: number }>;
     /** The Event and Message keys seen, by deck: they stay in HA while their page isn't shown. */
@@ -109,6 +112,8 @@ function apply(settings: GlobalSettings): void {
         ...secrets,
     };
     transitions.enabled = current.animateIcons !== false;
+    setKeyBackground(current.keyBackground);
+    transitions.bare = keyBackground() === "transparent";
     connect();
     if (current.clientId) configureHaDevice(!!current.haDevice, current.clientId, current.haDecks);
 }

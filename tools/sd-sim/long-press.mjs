@@ -76,6 +76,32 @@ try {
     await sim.hold(empty, 700);
     await sim.sleep(200);
     check("nothing chosen for the long press: nothing runs", ha.count("scene.turn_on scene.night") === 1);
+
+    // The background of all keys: they follow at once, also while an icon moves; a coloured key stays
+    const svg = (id) => Buffer.from(String(sim.state.slots.get(id).image).split(",")[1], "base64").toString();
+    const ground = (id) => svg(id).includes('<rect width="144" height="144" fill="#101010"/>');
+    const all = [desk, plain, value, mode, mqtt, empty];
+    await sim.sleep(1500);
+    check("keys are black by default", all.every(ground) && !all.some((k) => svg(k).includes("key-shadow")), all.map(ground).join());
+    sim.setGlobalSettings({ ...sim.state.globalSettings, keyBackground: "transparent" });
+    await sim.sleep(300);
+    check("transparent: no key has a ground, all have the shadow", !all.some(ground) && all.every((k) => svg(k).includes("key-shadow")), all.map(ground).join());
+    await sim.snapshot(out, "3-transparent");
+    ha.set("light.desk", ha.count("light.turn_off light.desk") ? "on" : "off");
+    const moving = [];
+    for (let i = 0; i < 10; i++) {
+        await sim.sleep(40);
+        moving.push(!ground(plain) && svg(plain).includes("key-shadow"));
+    }
+    check("also while its icon moves and a check mark plays", moving.every(Boolean), moving.join());
+    await sim.hold(mode, 700);
+    await sim.sleep(300);
+    check('"press again" keeps its colour', svg(mode).includes('height="144" fill="#F7A600"') && !svg(mode).includes("key-shadow"));
+    await sim.snapshot(out, "4-transparent-asks");
+    await sim.sleep(4000);
+    sim.setGlobalSettings({ ...sim.state.globalSettings, keyBackground: "black" });
+    await sim.sleep(300);
+    check("and black again", all.every(ground), all.map(ground).join());
 } catch (e) {
     check(String(e), false);
 } finally {

@@ -53,6 +53,9 @@ export class Night {
     private readonly levels = new Map<string, number>();
     private readonly shown = new Map<string, Shown>();
 
+    /** `ground`: a key's picture with the background the keys have right now (black or transparent). */
+    constructor(private readonly ground: (key: string) => string = (key) => key) {}
+
     /** Draw on a key or dial, as dark as its deck is right now. */
     show(id: string, deck: string, picture: Picture, send: Shown["send"]): Promise<unknown> {
         const entry: Shown = { deck, picture, send, recoloured: this.shown.get(id)?.recoloured ?? false };
@@ -72,11 +75,18 @@ export class Night {
         for (const entry of this.shown.values()) if (entry.deck === deck) this.draw(entry).catch(() => {});
     }
 
+    /** The keys' background has changed. */
+    redrawKeys(): void {
+        for (const entry of this.shown.values()) if (typeof entry.picture === "string") this.draw(entry).catch(() => {});
+    }
+
     private draw(entry: Shown): Promise<unknown> {
         const level = this.levels.get(entry.deck) ?? 1;
+        // A key is one picture, a dial the items of its layout
+        const picture = typeof entry.picture === "string" ? this.ground(entry.picture) : entry.picture;
         const bar = typeof entry.picture === "object" && !("full-canvas" in entry.picture);
-        if (level === 1 && !(bar && entry.recoloured)) return entry.send(entry.picture);
+        if (level === 1 && !(bar && entry.recoloured)) return entry.send(picture);
         if (bar) entry.recoloured = level < 1;
-        return entry.send(dimPicture(entry.picture, level));
+        return entry.send(dimPicture(picture, level));
     }
 }

@@ -23,9 +23,11 @@ const ECHO_MS = 20_000;
 export type CoverReport = { position: number | undefined; /** HA's state: "opening", "closing", "open", … */ state: string; moving: boolean };
 
 /** How fast a cover moves, in % per second; learned from its movements. */
-export type CoverSpeed = { up: number; down: number };
+export type CoverSpeed = { up?: number; down?: number };
 /** Until it is known: half a minute from end to end. */
-export const newCoverSpeed = (): CoverSpeed => ({ up: 3.3, down: 3.3 });
+const USUAL_SPEED = 3.3;
+/** No cover is this much faster than expected: a report further on is a command, not a position. */
+const TOO_FAST = 3;
 
 const clamp = (v: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, v));
 
@@ -34,7 +36,7 @@ export class CoverRide {
     /** The last position believed. */
     private trusted?: number;
     private raw?: number;
-    private doubt?: { position: number; at: number; echo: boolean };
+    private doubt?: { position: number; at: number };
     /** Where the cover should be: from `p` at `at`, up (1), down (-1) or standing (0). */
     private model = { p: 0, at: 0, way: 0 };
     /** What the shown position still is off after a correction. */
@@ -45,7 +47,7 @@ export class CoverRide {
 
     constructor(
         private readonly now: () => number = Date.now,
-        private readonly speed: CoverSpeed = newCoverSpeed(),
+        private readonly speed: CoverSpeed = {},
     ) {}
 
     /** The dial sent it somewhere. */
@@ -78,13 +80,13 @@ export class CoverRide {
         if (position !== this.raw) {
             this.raw = position;
             const echo = now - (this.sent.get(Math.round(position)) ?? -Infinity) < ECHO_MS;
-            const near = Math.abs(position - this.expected()) <= (echo ? NEAR / 2 : NEAR);
+            const near = Math.abs(position - this.expected()) <= (echo ? NEAR / 2 : NEAR) || (!echo && this.reachable(position));
             // Standing where it was sent to is an echo before it moved, and the arrival after
             if (near && !(echo && !r.moving && !this.goal?.moved)) this.believe(position, now);
-            else this.doubt = { position, at: now, echo };
+            else this.doubt = { position, at: now };
         }
-        // While it moves, the echo of a command stays doubtful however long it lasts
-        if (this.doubt && r.moving && this.doubt.echo) this.doubt.at = now;
+        // While it moves, it stays doubtful however long it lasts: some say nothing else until they arrive
+        if (this.doubt && r.moving) this.doubt.at = now;
         else if (this.doubt && now - this.doubt.at >= DOUBT_MS) this.believe(this.doubt.position, this.doubt.at);
         this.check(r);
     }
@@ -114,11 +116,23 @@ export class CoverRide {
     private expected(): number {
         const { p, at, way } = this.model;
         if (!way) return p;
-        const there = p + way * (way > 0 ? this.speed.up : this.speed.down) * ((this.now() - at) / 1000);
+        const there = p + way * this.pace(way) * ((this.now() - at) / 1000);
         // Not past the target, nor the end
         const goal = this.goal?.value;
         const end = goal !== undefined && (goal - p) * way >= 0 ? goal : way > 0 ? 100 : 0;
         return way > 0 ? Math.min(there, end) : Math.max(there, end);
+    }
+
+    private pace(way: number): number {
+        return (way > 0 ? this.speed.up : this.speed.down) ?? USUAL_SPEED;
+    }
+
+    /** Whether it can have got there since it started moving. */
+    private reachable(position: number): boolean {
+        const { run } = this;
+        if (!run) return false;
+        const way = (position - run.p) * run.way;
+        return way >= 0 && way <= NEAR + TOO_FAST * this.pace(run.way) * ((this.now() - run.at) / 1000);
     }
 
     private move(way: number): void {
@@ -145,7 +159,10 @@ export class CoverRide {
         const way = (position - run.p) * run.way;
         const s = (at - run.at) / 1000;
         if (way < 10 || s < 2) return;
-        this.speed[run.way > 0 ? "up" : "down"] = clamp(way / s, 0.3, 30);
+        const dir = run.way > 0 ? "up" : "down";
+        // At its ends a motor runs on for a while: only good enough as long as nothing better is known
+        if ((position <= 0 || position >= 100) && this.speed[dir] !== undefined) return;
+        this.speed[dir] = clamp(way / s, 0.3, 30);
     }
 
     private check(r: CoverReport): void {

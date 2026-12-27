@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { CoverRide, newCoverSpeed } from "./cover-ride";
+import { CoverRide, type CoverSpeed } from "./cover-ride";
 
-function ride(position = 20, speed = newCoverSpeed()) {
+function ride(position = 20, speed: CoverSpeed = {}) {
     let now = 1000;
     let last = { p: position as number | undefined, state: "open" };
     const r = new CoverRide(() => now, speed);
@@ -29,7 +29,7 @@ type Line = [number, "aim" | "open" | "opening" | "closing", number];
 const DOWN: Line[] = [[0, "aim", 95], [10, "open", 95], [160, "aim", 80], [170, "open", 80], [180, "closing", 80], [320, "aim", 65], [330, "closing", 65], [480, "aim", 50], [490, "closing", 50], [670, "closing", 98], [16480, "open", 50]];
 const TURNED: Line[] = [[0, "aim", 80], [10, "open", 80], [150, "aim", 50], [170, "closing", 85], [310, "aim", 45], [4430, "open", 80], [7340, "open", 45], [7500, "closing", 45], [7670, "closing", 80], [19000, "open", 45]];
 
-function replay(start: number, lines: Line[], speed = newCoverSpeed()) {
+function replay(start: number, lines: Line[], speed: CoverSpeed = {}) {
     const { r, say, wait } = ride(start, speed);
     const shown: number[] = [];
     const targets: (number | undefined)[] = [];
@@ -67,6 +67,14 @@ describe("CoverRide", () => {
         expect(Math.min(...shown.slice(0, 74))).toBeGreaterThan(65);
         expect(r.target).toBeUndefined();
         expect(r.position()).toBe(45);
+    });
+    it("the same blinds moved from elsewhere: the dial doesn't know the commands, but they are still no positions", () => {
+        for (const [start, lines, end] of [[100, DOWN, 50], [85, TURNED, 45]] as const) {
+            const { r, shown, jump } = replay(start, lines.filter(([, what]) => what !== "aim"));
+            expect(jump).toBeLessThan(4);
+            expect(shown[30]).toBeGreaterThan(70);
+            expect(r.position()).toBe(end);
+        }
     });
     it("knows the speed the next time", () => {
         const { speed } = replay(100, DOWN.map(([ms, w, v]) => [ms === 16480 ? 5480 : ms, w, v]));

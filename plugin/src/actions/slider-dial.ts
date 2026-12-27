@@ -23,7 +23,7 @@ import { mdiKnob } from "@mdi/js";
 import type { HassEntity } from "home-assistant-js-websocket";
 import { ha } from "../ha/connection";
 import { haDial, modeCall, nextMode, type HaDial } from "../ha/dial";
-import { CoverRide, newCoverSpeed, type CoverSpeed } from "../ha/cover-ride";
+import { CoverRide, type CoverSpeed } from "../ha/cover-ride";
 import { Accelerator } from "../ha/acceleration";
 import { DialMode } from "../ha/dial-mode";
 import { activeEffect, effectCall, effectList, isSnapshot, levelCall, levelSpec, lightColor, lightHs, lightInfo, lightLevels, lightSnapshot, snapshotCall, type HaCall, type LightLevel } from "../ha/light";
@@ -832,7 +832,7 @@ function draw(s: SliderDialSettings, v: Omit<SliderView, "look">): string | Slid
 }
 
 function coverRide(entityId = ""): CoverRide {
-    const speed = coverSpeeds.get(entityId) ?? newCoverSpeed();
+    const speed = coverSpeeds.get(entityId) ?? {};
     coverSpeeds.set(entityId, speed);
     return new CoverRide(Date.now, speed);
 }

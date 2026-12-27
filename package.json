@@ -27,6 +27,7 @@
         "sim:asks": "node tools/sd-sim/asks.mjs sim-out",
         "sim:colors": "node tools/sd-sim/colors.mjs sim-out",
         "sim:events": "node tools/sd-sim/events.mjs sim-out",
+        "sim:restart": "node tools/sd-sim/restart.mjs sim-out",
         "sim:covers": "node tools/sd-sim/covers.mjs sim-out",
         "showcase": "node tools/sd-sim/showcase.mjs"
     },

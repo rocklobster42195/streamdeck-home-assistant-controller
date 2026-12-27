@@ -7,8 +7,13 @@ const { WebSocketServer } = createRequire(import.meta.url)("ws");
 const moving = { closing: "mdi:arrow-down-box", opening: "mdi:arrow-up-box" };
 const ICONS = { cover: { shutter: { default: "mdi:window-shutter-open", state: { closed: "mdi:window-shutter", ...moving } }, garage: { default: "mdi:garage-open", state: { closed: "mdi:garage", ...moving } } } };
 
+/** Its texts for states, in German, as far as the simulators need them. */
+const TEXTS = Object.fromEntries(["garage", "gate", "shutter"].flatMap((c) => [["open", "Offen"], ["closed", "Geschlossen"]].map(([s, t]) => [`component.cover.entity_component.${c}.state.${s}`, t])));
+
 /** `onCall({ domain, service, id, data })` lets a test move its devices; `admin: false`: the token may not use events. */
-export async function fakeHa(entities, onCall = () => {}, { admin = true, temperature = "°F" } = {}) {
+export async function fakeHa(entities, onCall = () => {}, { admin = true, temperature = "°F", starting = false } = {}) {
+    // While it starts, it answers already, but knows no icons and texts of what isn't loaded yet
+    let running = !starting;
     const calls = [];
     /** Events fired on the bus: [type, data]. */
     const fired = [];
@@ -30,7 +35,7 @@ export async function fakeHa(entities, onCall = () => {}, { admin = true, temper
                 }
                 if (msg.type === "fire_event") fired.push([msg.event_type, msg.event_data]);
                 if (msg.type === "subscribe_events") (ws.follows ??= new Map()).set(msg.id, msg.event_type);
-                const result = msg.type === "get_config" ? { unit_system: { temperature } } : msg.type.endsWith("/list") ? [] : msg.type === "frontend/get_icons" && msg.category === "entity_component" ? { resources: ICONS } : msg.type.startsWith("frontend/") ? { resources: {} } : null;
+                const result = msg.type === "get_config" ? { unit_system: { temperature }, state: running ? "RUNNING" : "STARTING" } : msg.type.endsWith("/list") ? [] : running && msg.type === "frontend/get_translations" && msg.category === "entity_component" && msg.language === "de" ? { resources: TEXTS } : running && msg.type === "frontend/get_icons" && msg.category === "entity_component" ? { resources: ICONS } : msg.type.startsWith("frontend/") ? { resources: {} } : null;
                 if (msg.type === "call_service") calls.push(`${msg.domain}.${msg.service} ${msg.target?.entity_id}`);
                 send({ id: msg.id, type: "result", success: true, result });
                 if (msg.type === "call_service") onCall({ domain: msg.domain, service: msg.service, id: msg.target?.entity_id, data: msg.service_data ?? {} });
@@ -52,6 +57,14 @@ export async function fakeHa(entities, onCall = () => {}, { admin = true, temper
         /** Change an entity's state and attributes. */
         set(id, s, a = {}) {
             for (const c of wss.clients) if (c.events) c.send(JSON.stringify({ id: c.events, type: "event", event: { c: { [id]: { "+": { s, a } } } } }));
+        },
+        /** Restart: the connections drop, and it answers again before it has started; see started(). */
+        restart() {
+            running = false;
+            for (const c of wss.clients) c.terminate();
+        },
+        started() {
+            running = true;
         },
         close() {
             wss.close();

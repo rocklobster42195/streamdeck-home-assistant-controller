@@ -44,6 +44,11 @@ const REGISTRY_MS = 60_000;
 
 type Logger = { info(msg: string): void; warn(msg: string): void };
 
+/** How often to ask whether HA has finished starting. */
+const STARTING_MS = 3000;
+/** Integrations load in bursts: read the icons and texts again once it is quiet. */
+const LOADED_MS = 3000;
+
 const MIN_RETRY_MS = 1000;
 const MAX_RETRY_MS = 30_000;
 
@@ -84,7 +89,19 @@ export class HaConnection {
     /** Events on HA's bus HA-C follows (see onEvent). */
     private readonly eventListeners: { type: string; fn: (data: Record<string, unknown>) => void }[] = [];
 
-    constructor(private readonly log: Logger = console) {}
+    /** HA answers, but is still loading its integrations. */
+    private starting = false;
+    private startTimer: ReturnType<typeof setTimeout> | undefined;
+    private loadedTimer: ReturnType<typeof setTimeout> | undefined;
+
+    constructor(private readonly log: Logger = console) {
+        // An integration added or loaded later brings its own icons and texts
+        this.onEvent("component_loaded", () => {
+            if (this.starting) return;
+            clearTimeout(this.loadedTimer);
+            this.loadedTimer = setTimeout(() => this.reload(), LOADED_MS);
+        });
+    }
 
     /** Apply settings; reconnects only when something relevant changed (or `force`). */
     configure(config: HaConfig, force = false): void {
@@ -130,6 +147,9 @@ export class HaConnection {
     close(): void {
         this.attempt++;
         clearTimeout(this.retryTimer);
+        clearTimeout(this.startTimer);
+        clearTimeout(this.loadedTimer);
+        this.starting = false;
         this.unsubscribe?.();
         this.unsubscribe = undefined;
         this.conn?.close();
@@ -279,16 +299,37 @@ export class HaConnection {
         return () => this.iconListeners.delete(fn);
     }
 
-    /** HA's unit system (°C or °F); keys redraw when it isn't the one assumed. */
-    private async loadUnits(conn: Connection, attempt: number): Promise<void> {
+    /** Read the registries, icons and texts again. */
+    private reload(): void {
+        const conn = this.connection;
+        if (!conn) return;
+        this.registryCache = undefined;
+        void this.loadIcons(conn, this.attempt);
+    }
+
+    /**
+     * HA's unit system (°C or °F); keys redraw when it isn't the one assumed. Also whether HA has
+     * finished starting: it takes connections before, but then knows only the icons and texts of the
+     * integrations loaded so far. Once it has started, they are read again.
+     */
+    private async loadConfig(conn: Connection, attempt: number): Promise<void> {
+        clearTimeout(this.startTimer);
         try {
-            const config = await conn.sendMessagePromise<{ unit_system?: { temperature?: string } } | null>({ type: "get_config" });
+            const config = await conn.sendMessagePromise<{ unit_system?: { temperature?: string }; state?: string } | null>({ type: "get_config" });
+            if (attempt !== this.attempt) return;
+            const before = this.starting;
+            this.starting = !!config?.state && config.state !== "RUNNING";
+            if (this.starting) this.startTimer = setTimeout(() => void this.loadConfig(conn, attempt), STARTING_MS);
+            else if (before) {
+                this.log.info("[ha] Home Assistant has started: reading icons and texts again");
+                this.reload();
+            }
             const unit = config?.unit_system?.temperature;
-            if (attempt !== this.attempt || !unit || unit === this.temperatureUnit) return;
+            if (!unit || unit === this.temperatureUnit) return;
             this.temperatureUnit = unit;
             for (const fn of this.iconListeners) fn();
         } catch (e) {
-            this.log.warn(`[ha] units: ${JSON.stringify(e)}`);
+            this.log.warn(`[ha] config: ${JSON.stringify(e)}`);
         }
     }
 
@@ -307,10 +348,11 @@ export class HaConnection {
                 ...platforms.map((integration) => conn.sendMessagePromise<Icons<EntityIcons>>({ type: "frontend/get_icons", category: "entity", integration }).catch(() => ({ resources: {} as EntityIcons }))),
             ]);
             if (attempt !== this.attempt) return;
-            this.texts = { ...domainTexts.resources, ...entityTexts.resources };
+            // Added to the ones known: HA leaves out what it hasn't loaded (yet)
+            this.texts = { ...this.texts, ...domainTexts.resources, ...entityTexts.resources };
             this.icons = {
-                component: component.resources,
-                entity: Object.assign({}, ...perIntegration.map((r) => r.resources)) as EntityIcons,
+                component: { ...this.icons?.component, ...component.resources },
+                entity: Object.assign({}, this.icons?.entity, ...perIntegration.map((r) => r.resources)) as EntityIcons,
                 entries: new Map(reg.entities.map((r) => [r.entity_id, { icon: r.icon, platform: r.platform, translation_key: r.translation_key }])),
             };
             for (const fn of this.iconListeners) fn();
@@ -353,7 +395,7 @@ export class HaConnection {
             this.setState("online");
             // HA may have been restarted or updated meanwhile: names of areas, icons and texts again
             this.registryCache = undefined;
-            void this.loadUnits(conn, attempt);
+            void this.loadConfig(conn, attempt);
             void this.loadIcons(conn, attempt);
         });
         conn.addEventListener("disconnected", () => this.setState("offline"));
@@ -373,7 +415,7 @@ export class HaConnection {
         // The library subscribes again by itself after a reconnect
         for (const l of this.eventListeners) this.follow(conn, l);
         // Only now: the icons need the registry, which is read through the online connection
-        void this.loadUnits(conn, attempt);
+        void this.loadConfig(conn, attempt);
         void this.loadIcons(conn, attempt);
     }
 

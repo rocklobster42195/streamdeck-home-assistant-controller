@@ -47,6 +47,7 @@ try {
     const replies = [];
     const off = sim.onPiMessage((m) => replies.push(m));
     const ask = async (ctx, msg) => {
+        sim.piOpen(ctx); // the plugin only answers the visible property inspector
         sim.piSend(ctx, msg);
         await sim.waitFor(() => replies.some((m) => m.requestId === msg.requestId), 3000, msg.event);
         return replies.find((m) => m.requestId === msg.requestId);

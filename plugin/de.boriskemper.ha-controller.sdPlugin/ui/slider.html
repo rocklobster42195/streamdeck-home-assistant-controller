@@ -111,9 +111,12 @@
     <pi-field setting="effectLevelMax" label="pi.effect_level_max" placeholder="100" hint="pi.effect_level_hint"></pi-field>
   </hac-fold>
 
-  <hac-fold class="pi-win" title="pi.advanced" data-show-when="source=mqtt" data-show-default="mqtt">
-    <hac-topic no-explore setting="availabilityTopic" label="pi.availability_topic" hint="pi.availability_topic_hint"></hac-topic>
-    <pi-toggle setting="retain" label="pi.retain" hint="pi.retain_hint"></pi-toggle>
+  <hac-fold class="pi-win" title="pi.advanced">
+    <pi-toggle setting="animateIcons" global data-default="true" label="pi.animate_icons" hint="pi.animate_icons_hint"></pi-toggle>
+    <div data-show-when="source=mqtt" data-show-default="mqtt">
+      <hac-topic no-explore setting="availabilityTopic" label="pi.availability_topic" hint="pi.availability_topic_hint"></hac-topic>
+      <pi-toggle setting="retain" label="pi.retain" hint="pi.retain_hint"></pi-toggle>
+    </div>
   </hac-fold>
 
   <pi-panorama class="pi-pi-only" summary></pi-panorama>

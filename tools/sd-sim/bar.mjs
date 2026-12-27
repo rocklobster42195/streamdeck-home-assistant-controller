@@ -13,6 +13,7 @@ const check = (name, ok, detail = "") => {
 const ha = await fakeHa({
     "light.desk": { s: "on", a: { friendly_name: "Desk", brightness: 128, supported_color_modes: ["color_temp"], color_mode: "color_temp", color_temp_kelvin: 3000, min_color_temp_kelvin: 2200, max_color_temp_kelvin: 6500 } },
     "climate.bath": { s: "heat", a: { friendly_name: "Bath", temperature: 70, current_temperature: 68, min_temp: 45, max_temp: 95, hvac_modes: ["heat", "off"] } },
+    "cover.blind": { s: "open", a: { friendly_name: "Blind", supported_features: 15, current_position: 40 } },
     "cover.gate": { s: "closed", a: { friendly_name: "Gate", supported_features: 3 } },
 }, ({ service, id, data }) => id === "light.desk" && ha.set(id, service === "turn_off" ? "off" : "on", data.brightness_pct ? { brightness: Math.round(data.brightness_pct * 2.55) } : {}));
 const sim = await startSim({ language: "en", globalSettings: { haUrl: ha.url, haToken: "good-token" } });
@@ -48,6 +49,29 @@ try {
     sim.setSettings(desk, { ...slot(desk).settings, look: "bar" });
     await sim.sleep(200);
     check("and the bar again", slot(desk).layout === "$B1");
+    // Dimmed by somebody else, the bar glides there; with animations off it jumps
+    const bars = async (brightness) => {
+        const seen = new Set();
+        ha.set("light.desk", "on", { brightness });
+        for (let i = 0; i < 50; i++) {
+            await sim.sleep(10);
+            seen.add(f(desk).indicator.value);
+        }
+        return [...seen];
+    };
+    await bars(51);
+    const glide = await bars(204);
+    check("a value from outside glides in, the number is right at once", glide.length >= 4 && glide.at(-1) === 80 && f(desk).value.value === "80%", glide.join(","));
+    sim.setGlobalSettings({ ...sim.state.globalSettings, animateIcons: false });
+    await sim.sleep(300);
+    const jump = await bars(51);
+    check("without animations it jumps", jump.length <= 2 && jump.at(-1) === 20, jump.join(","));
+    sim.setSettings(gate, { ...slot(gate).settings, entityId: "cover.blind" });
+    await sim.sleep(300);
+    sim.rotate(gate, 6);
+    ha.set("cover.blind", "opening", { current_position: 45 });
+    await sim.sleep(1700);
+    check("a blind on its way shows both positions", f(gate).value.value === "45 → 70%" && f(gate).indicator.value === 70, f(gate).value.value);
 } catch (e) {
     check(String(e), false);
 } finally {

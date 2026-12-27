@@ -74,7 +74,7 @@ Later: a Value dial with a sparkline.
 - custom colour ranges on the arc (e.g. blue below 18, green to 22, red above), set with `pi-thresholds`;
 - a **target marker** for the value the dial sets (setpoint), and the **actual value** as the filled arc;
 - for this the Slider gets an optional second topic, the **actual value** (e.g. the room temperature), next to the setpoint's state and command topics. Without it, the arc shows the setpoint.
-- Example thermostat: rotating moves the marker to 21.5 °C, the arc shows 19.8 °C, the text shows the actual value large and the setpoint small.
+- Example thermostat: rotating moves the marker to 21.5 °C, the arc shows 19.8 °C, the text shows the setpoint large and the actual value small (in every look since 2026-12-27; before, the other way round).
 - Home Assistant `climate` entities map onto it (`current_temperature_topic`, `temperature_state_topic`, `temperature_command_topic`, `min_temp`, `max_temp`, `temp_step`).
 - The gauge goes into the kit (`render/gauge/half-arc`), so other plugins can use it.
 - The **Value key** offers the half-circle too, display only (temperature, power), with the same colour ranges (decided 2026-10-01).
@@ -137,6 +137,7 @@ Idea (to be decided): the PI stays short (device, name, icon, "More settings …
 - **Code:** `transition/`: `Transitions` gets every finished key picture with the state it shows and draws the way between two states; the icon is the first large path in the picture, so the renderers know nothing of it. `living.ts` holds the pairs that move themselves (0.5 s); any other icon zooms through (0.35 s). A picture every 40 ms, only while something moves.
 - **When:** only when `stateShown()` changes: not on a page change, at the start, after other settings, or for a number that keeps its icon. While a lock or cover moves, the state it left pulses; the animation follows when it has arrived.
 - **Drawing:** only shapes Qt's SVG renderer is sure to know (no clip paths, masks, filters or percentages).
+- **Dials (built 2026-12-27):** the Slider's gauge glides to a value from outside in 0.25 s (`render/needle.ts`; the number is always the real one, and turning is never delayed). A cover keeps its target until it has arrived (`ha/cover-ride.ts`): dropped when it hasn't started after 10 s, stands or runs the other way for 2 s, or HA refuses. Between two reports its position moves on at the last speed, never past the target. Moved elsewhere it has no target. HA covers only; MQTT dials have no "opening"/"closing".
 - **Setting:** `animateIcons` (global, on by default). To move into the kit once it has proven itself, for all plugins of the family.
 
 ## Panorama effects across plugins (grilled 2026-10-01, next)

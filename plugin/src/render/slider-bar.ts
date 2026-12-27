@@ -23,8 +23,8 @@ const BAR_DIM = "#454545";
 /** The value's place in $B1 is 108 px wide. */
 const VALUE_WIDTH = 104;
 
-function picture(path: string, color: string): string {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="-3 -3 30 30"><path fill="${color}" d="${path}"/></svg>`;
+function picture(path: string, color: string, opacity = 1): string {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="48" height="48" viewBox="-3 -3 30 30"><path fill="${color}"${opacity < 1 ? ` opacity="${opacity}"` : ""} d="${path}"/></svg>`;
     return `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`;
 }
 
@@ -34,13 +34,14 @@ function fitSize(s: string): number {
     return size;
 }
 
-/** "42%"; a thermostat "19,4 → 21,5 °C" (measured, then set), and only the setpoint while turning. */
+/** "42%"; a thermostat "19,4 → 21,5 °C" (measured, then set), a cover on its way "40 → 70%"; only what is set while turning. */
 function valueText(v: Omit<SliderView, "look">): string {
     if (v.offline) return "—";
     if (v.off) return v.offText;
     const unit = v.unit?.trim();
     const set = v.setpointText ?? "–";
-    const number = v.actualText !== undefined && !v.adjusting ? `${v.actualText} → ${set}` : set;
+    const second = v.actualText ?? v.underText;
+    const number = second !== undefined && !v.adjusting ? `${second} → ${set}` : set;
     // "42%" without a space, as the other plugins' volume dials beside it
     return unit ? `${number}${unit === "%" ? "" : " "}${unit}` : number;
 }
@@ -48,16 +49,17 @@ function valueText(v: Omit<SliderView, "look">): string {
 export function renderSliderBar(v: Omit<SliderView, "look">): SliderBarFeedback {
     const dim = v.offline || v.off;
     const value = valueText(v);
+    const drawn = v.setpoint === undefined ? undefined : (v.drawnSetpoint ?? v.setpoint);
     const label = v.label?.trim() ?? "";
     // A thermostat's mode has its place behind the name
     const mode = v.actualText !== undefined && !dim ? v.status : undefined;
     return {
         title: [label, mode].filter(Boolean).join(" · "),
-        icon: v.offline ? picture(mdiCloudOffOutline, ALERT) : picture(v.icon ?? mdiKnob, v.off ? GREY : WHITE),
+        icon: v.offline ? picture(mdiCloudOffOutline, ALERT) : picture(v.icon ?? mdiKnob, v.off ? GREY : WHITE, v.pulse),
         value: { value, font: { size: fitSize(value), weight: 600 } },
         indicator: {
-            value: v.setpoint === undefined || dim ? 0 : Math.round(halfArcPosition(v.setpoint, v.min, v.max) * 100),
-            bar_fill_c: v.setpoint === undefined || dim ? BAR_DIM : zoneColor(v.setpoint, v.zones),
+            value: drawn === undefined || dim ? 0 : Math.round(halfArcPosition(drawn, v.min, v.max) * 100),
+            bar_fill_c: drawn === undefined || dim ? BAR_DIM : zoneColor(drawn, v.zones),
         },
     };
 }

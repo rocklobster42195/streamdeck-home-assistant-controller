@@ -1,10 +1,10 @@
-// The Slider dial's display (200×100). "Half": a half circle with the colour ranges, the value
-// inside it; with an actual value, the arc shows the actual value and a marker the setpoint
-// (thermostat), and the setpoint is written small under the value. "Ring": MA-C's ring on the
-// left, the name and value on the right. "Pie": Sonos Controller's pie in the same place. "Open"
-// (the default, as Home Assistant's cards): the kit's ring open at the bottom with a handle on the
-// value, text inside; with an actual value a thermostat (dot at the room temperature, which is also
-// written in the gap). Off (what a push switches is
+// The Slider dial's display (200×100). In every look the large number is what the dial sets. Where
+// the device is comes second, small: a thermostat's room temperature, or a cover's position while it
+// is on its way. "Half": a half circle with the colour ranges; the arc fills up to where the device
+// is, a marker shows what is set. "Ring": MA-C's ring on the left, the name and value on the right,
+// "Pie": Sonos Controller's pie in the same place, both with a dot where the device is. "Open" (the
+// default, as Home Assistant's cards): the kit's ring open at the bottom with a handle on what is
+// set and a dot where the device is, which is also written in the gap. Off (what a push switches is
 // off): dimmed with "Off". Offline: dimmed with a cloud badge.
 import { arc, dialOfflineBadge, escapeXml, halfArc, halfArcPosition, measureArialWidth, mdi, openRing, pie, scrimDisc, scrimText, stripImage, text, zoneColor, type Zones } from "@rocklobster42195/streamdeck-kit";
 import { localNumber } from "../format";
@@ -17,6 +17,14 @@ export type SliderView = {
     /** The measured value (thermostat), if there is one. */
     actual?: number;
     actualText?: string;
+    /** Where a cover is while it is on its way to the setpoint. */
+    under?: number;
+    underText?: string;
+    /** The icon's opacity while a cover moves (see pulseAt). */
+    pulse?: number;
+    /** Where the gauge draws the values while it glides to them; the values themselves when unset. */
+    drawnSetpoint?: number;
+    drawnSecond?: number;
     unit?: string;
     label?: string;
     icon?: string;
@@ -62,12 +70,41 @@ export function renderSliderDial(v: SliderView): string {
     return stripImage(parts, undefined, v.background);
 }
 
-/** The number the gauge fills to, and the big text. */
-function shown(v: SliderView): { fill?: number; big: string; small?: string } {
+type Shown = {
+    /** What is set and where the device is (if that is something else), as the gauge draws them. */
+    set?: number;
+    second?: number;
+    big: string;
+    small?: string;
+    /** The setpoint's colour. */
+    color: string;
+};
+
+/** What is set (large) and where the device is (small). */
+function shown(v: SliderView): Shown {
     const unit = v.unit?.trim();
     const withUnit = (t: string | undefined) => (t === undefined ? "–" : unit ? `${t} ${unit}` : t);
-    if (v.actual !== undefined && !v.adjusting) return { fill: v.actual, big: withUnit(v.actualText), small: v.setpointText !== undefined ? `→ ${withUnit(v.setpointText)}` : undefined };
-    return { fill: v.actual ?? v.setpoint, big: withUnit(v.setpointText), small: v.actual !== undefined ? withUnit(v.actualText) : undefined };
+    const second = v.actual ?? v.under;
+    const set = v.setpoint === undefined ? undefined : (v.drawnSetpoint ?? v.setpoint);
+    return {
+        set,
+        second: second === undefined ? undefined : (v.drawnSecond ?? second),
+        big: withUnit(v.setpointText),
+        small: second === undefined ? undefined : withUnit(v.actual !== undefined ? v.actualText : v.underText),
+        color: v.offline || v.off ? DIM : set === undefined ? SOFT : zoneColor(set, v.zones),
+    };
+}
+
+/** The icon, pulsing while a cover moves. */
+function icon(v: SliderView, x: number, y: number, size: number): string {
+    const i = mdi(v.icon!, x, y, size, v.offline || v.off ? DIM : SOFT);
+    return v.pulse === undefined ? i : `<g opacity="${v.pulse}">${i}</g>`;
+}
+
+/** A dot on a circle, `f` (0–1) of the way round clockwise from the top. */
+function dotOnCircle(cx: number, cy: number, r: number, f: number): string {
+    const a = 2 * Math.PI * f;
+    return `<circle cx="${(cx + r * Math.sin(a)).toFixed(1)}" cy="${(cy - r * Math.cos(a)).toFixed(1)}" r="5" fill="${SOFT}" stroke="#0a0a0a" stroke-width="2"/>`;
 }
 
 function half(v: SliderView): string[] {
@@ -77,7 +114,6 @@ function half(v: SliderView): string[] {
     const cx = 100;
     const cy = 78;
     const r = 60;
-    const color = dim ? DIM : s.fill !== undefined ? zoneColor(s.fill, v.zones) : SOFT;
     const parts = halfArc({
         cx,
         cy,
@@ -85,8 +121,8 @@ function half(v: SliderView): string[] {
         width: 10,
         min: v.min,
         max: v.max,
-        value: dim ? undefined : s.fill,
-        target: v.actual !== undefined && !dim ? v.setpoint : undefined,
+        value: dim ? undefined : (s.second ?? s.set),
+        target: s.second !== undefined && !dim ? s.set : undefined,
         zones: v.zones,
         zoneOpacity: dim ? 0.15 : 0.35,
         marker: v.adjusting ? "#ffffff" : "#e8e8ec",
@@ -100,10 +136,12 @@ function half(v: SliderView): string[] {
             v.status ? scrimText(196, 14, v.status, 12, { anchor: "end", maxWidth: 66 }) : "",
         );
     }
-    parts.push(text(cx, cy - 12, big, { size: fitSize(big, 30, 92, 16), color, weight: "bold", anchor: "middle" }));
-    if (s.small && !v.off) parts.push(text(cx, cy + 6, s.small, { size: 14, color: v.adjusting ? "#ffffff" : SOFT, anchor: "middle", maxWidth: 110 }));
+    parts.push(text(cx, cy - 12, big, { size: fitSize(big, 30, 92, 16), color: s.color, weight: "bold", anchor: "middle" }));
+    if (s.small && !v.off) parts.push(text(cx, cy + 6, s.small, { size: 14, color: SOFT, anchor: "middle", maxWidth: 110 }));
+    // Moved elsewhere: nothing to write there, but the icon pulses
+    else if (v.icon && v.pulse !== undefined && v.label?.trim()) parts.push(icon(v, cx - 9, cy - 5, 18));
     if (v.label?.trim()) parts.push(text(4, 14, v.label.trim(), { size: 13, color: dim ? DIM : SOFT, maxWidth: 66 }));
-    else if (v.icon) parts.push(mdi(v.icon, 4, 2, 20, dim ? DIM : SOFT));
+    else if (v.icon) parts.push(icon(v, 4, 2, 20));
     if (v.status) parts.push(text(196, 14, v.status, { size: 12, color: dim ? DIM : SOFT, anchor: "end", maxWidth: 66 }));
     // Range at the ends of the arc (on a little box over an effect)
     const lo = v.rangeLabels?.[0] ?? short(v.min);
@@ -116,22 +154,22 @@ function half(v: SliderView): string[] {
 function ring(v: SliderView): string[] {
     const dim = v.offline || v.off;
     const s = shown(v);
-    const color = dim ? DIM : s.fill !== undefined ? zoneColor(s.fill, v.zones) : SOFT;
-    const pos = s.fill !== undefined ? halfArcPosition(s.fill, v.min, v.max) : 0;
-    const parts = [...rightColumnScrims(v, s), ...arc(46, 50, 34, dim ? 0 : pos, color, { width: 8 })];
-    if (v.icon) parts.push(mdi(v.icon, 32, 36, 28, dim ? DIM : SOFT));
+    const pos = s.set !== undefined ? halfArcPosition(s.set, v.min, v.max) : 0;
+    const parts = [...rightColumnScrims(v, s), ...arc(46, 50, 34, dim ? 0 : pos, s.color, { width: 8 })];
+    if (s.second !== undefined && !dim) parts.push(dotOnCircle(46, 50, 34, halfArcPosition(s.second, v.min, v.max)));
+    if (v.icon) parts.push(icon(v, 32, 36, 28));
     else parts.push(text(46, 56, `${Math.round(pos * 100)}%`, { size: 15, color: dim ? DIM : "#ffffff", weight: "bold", anchor: "middle" }));
     const x = 92;
     if (v.status) parts.push(text(x, 13, v.status, { size: 11, color: dim ? DIM : SOFT, maxWidth: 104 }));
     if (v.label?.trim()) parts.push(text(x, 30, v.label.trim(), { size: 14, color: dim ? DIM : SOFT, maxWidth: 104 }));
     const big = v.off ? v.offText : s.big;
-    parts.push(text(x, 62, big, { size: fitSize(big, 26, 104, 14), color, weight: "bold" }));
-    if (s.small && !v.off) parts.push(text(x, 84, s.small, { size: 13, color: v.adjusting ? "#ffffff" : SOFT, maxWidth: 104 }));
+    parts.push(text(x, 62, big, { size: fitSize(big, 26, 104, 14), color: s.color, weight: "bold" }));
+    if (s.small && !v.off) parts.push(text(x, 84, s.small, { size: 13, color: SOFT, maxWidth: 104 }));
     return parts;
 }
 
 /** Ring and pie over an effect: dark behind the circle and each line of the text column. */
-function rightColumnScrims(v: SliderView, s: ReturnType<typeof shown>): string[] {
+function rightColumnScrims(v: SliderView, s: Shown): string[] {
     if (!v.background) return [];
     const x = 92;
     const big = v.off ? v.offText : s.big;
@@ -166,11 +204,12 @@ function bigNumber(value: string, unit: string | undefined, y: number, color: st
 function open(v: SliderView): string[] {
     const dim = v.offline || v.off;
     const thermostat = v.actual !== undefined;
+    const s = shown(v);
     const parts = [
         // Over an effect: dark inside the ring and behind the name, the effect stays visible around them
         v.background ? scrimDisc(RING.cx, RING.cy, RING.r + 6) : "",
         v.background && v.label?.trim() ? scrimText(4, 16, v.label.trim(), 12, { maxWidth: 52 }) : "",
-        ...openRing({ ...RING, min: v.min, max: v.max, value: v.setpoint, dot: v.actual, zones: v.zones, handle: true, dim }),
+        ...openRing({ ...RING, min: v.min, max: v.max, value: s.set, dot: s.second, zones: v.zones, handle: true, dim }),
     ];
     const unit = v.unit?.trim();
     const top = v.off && thermostat ? v.offText : v.status;
@@ -178,9 +217,11 @@ function open(v: SliderView): string[] {
     const color = dim ? DIM : v.adjusting ? "#ffffff" : "#f2f2f4";
     if (v.off && !thermostat) parts.push(text(RING.cx, 58, v.offText, { size: fitSize(v.offText, 20, 62, 12), color: DIM, weight: "bold", anchor: "middle" }));
     else if (v.setpointText !== undefined) parts.push(bigNumber(v.setpointText, unit, thermostat ? 63 : 60, color));
-    if (thermostat && v.actualText !== undefined) parts.push(text(RING.cx, 95, `${v.actualText}${unit ? ` ${unit}` : ""}`, { size: 11, color: dim ? DIM : SOFT, anchor: "middle" }));
+    if (s.small !== undefined && (v.actualText ?? v.underText) !== undefined) parts.push(text(RING.cx, 95, s.small, { size: 11, color: dim ? DIM : SOFT, anchor: "middle" }));
     if (v.label?.trim()) parts.push(text(4, 16, v.label.trim(), { size: 12, color: dim ? DIM : SOFT, maxWidth: 52 }));
-    else if (v.icon) parts.push(mdi(v.icon, 4, 4, 22, dim ? DIM : SOFT));
+    else if (v.icon) parts.push(icon(v, 4, 4, 22));
+    // Moved elsewhere: the gap is free for the pulsing icon
+    if (v.icon && v.pulse !== undefined && v.label?.trim() && s.small === undefined) parts.push(icon(v, RING.cx - 10, 78, 20));
     return parts;
 }
 
@@ -188,15 +229,17 @@ function open(v: SliderView): string[] {
 function pieLook(v: SliderView): string[] {
     const dim = v.offline || v.off;
     const s = shown(v);
-    const color = dim ? DIM : s.fill !== undefined ? zoneColor(s.fill, v.zones) : SOFT;
-    const pos = s.fill !== undefined ? halfArcPosition(s.fill, v.min, v.max) : 0;
-    const parts = [...rightColumnScrims(v, s), ...pie(46, 50, 36, dim ? 0 : pos, color)];
+    const pos = s.set !== undefined ? halfArcPosition(s.set, v.min, v.max) : 0;
+    const parts = [...rightColumnScrims(v, s), ...pie(46, 50, 36, dim ? 0 : pos, s.color)];
+    if (s.second !== undefined && !dim) parts.push(dotOnCircle(46, 50, 36, halfArcPosition(s.second, v.min, v.max)));
     const x = 92;
     if (v.status) parts.push(text(x, 13, v.status, { size: 11, color: dim ? DIM : SOFT, maxWidth: 104 }));
     if (v.label?.trim()) parts.push(text(x, 30, v.label.trim(), { size: 14, color: dim ? DIM : SOFT, maxWidth: 104 }));
     const big = v.off ? v.offText : s.big;
-    parts.push(text(x, 62, big, { size: fitSize(big, 26, 104, 14), color, weight: "bold" }));
-    if (s.small && !v.off) parts.push(text(x, 84, s.small, { size: 13, color: v.adjusting ? "#ffffff" : SOFT, maxWidth: 104 }));
+    parts.push(text(x, 62, big, { size: fitSize(big, 26, 104, 14), color: s.color, weight: "bold" }));
+    if (s.small && !v.off) parts.push(text(x, 84, s.small, { size: 13, color: SOFT, maxWidth: 104 }));
+    // The pie has no icon; while a cover is moved elsewhere it pulses in the free line
+    else if (v.icon && v.pulse !== undefined) parts.push(icon(v, x, 72, 18));
     return parts;
 }
 

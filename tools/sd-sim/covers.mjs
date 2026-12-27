@@ -1,5 +1,6 @@
 // Covers against an invented Home Assistant whose blinds take a while: a press while one moves stops
-// it, the next goes the other way; the Multi-state key steps through open, 50 % and closed. Does not
+// it, the next goes the other way; the Multi-state key steps through open, 50 % and closed;
+// the Slider dial keeps the target until the blind has arrived. Does not
 // touch a real Home Assistant, nor the deckbus of a running Stream Deck.
 //   node tools/sd-sim/covers.mjs [outDir]
 import path from "node:path";
@@ -19,6 +20,7 @@ const entities = {
     "cover.a": blind({ friendly_name: "Rollladen" }),
     "cover.b": blind({ friendly_name: "Markise" }),
     "cover.nostop": blind({ friendly_name: "Ohne Stopp", supported_features: 3, current_position: undefined }),
+    "cover.d": blind({ friendly_name: "Wintergarten" }),
     "cover.garage": blind({ friendly_name: "Garage", device_class: "garage" }),
 };
 // Motors: 5 % per 100 ms
@@ -126,6 +128,44 @@ try {
     sim.press(gate);
     await sim.sleep(300);
     check("the second press opens it", ha.count("cover.open_cover cover.garage") === opens + 1);
+
+    // Slider dials, in every look: turned to 70 %, the target stays large and the position goes along
+    const dials = ["open", "half", "ring", "pie"].map((look, column) => sim.add("slider", { source: "ha", entityId: "cover.d", look, step: "10", panoramaMember: false }, { column, controller: "Encoder" }));
+    const strip = (id) => decodeURIComponent(sim.state.slots.get(id).feedback?.["full-canvas"] ?? "").replace(/^data:image\/svg\+xml[^,]*;base64,(.*)$/s, (_, b) => Buffer.from(b, "base64").toString()).replace(/<\/?tspan[^>]*>/g, "");
+    const texts = (id) => [...strip(id).matchAll(/<text[^>]*>([^<]*)</g)].map((m) => m[1]);
+    pos["cover.d"] = 0;
+    stand("cover.d");
+    await sim.sleep(500);
+    for (const d of dials) sim.rotate(d, 7);
+    const seen = new Set();
+    for (let i = 0; i < 9; i++) {
+        await sim.sleep(100);
+        for (const t of texts(dials[0])) seen.add(t);
+        if (i === 7) await sim.snapshot(out, "2-dials-on-the-way");
+    }
+    check("dial: the target stays large while it moves", dials.every((d) => texts(d).some((t) => t.startsWith("70"))) && "cover.d" in goal, dials.map((d) => texts(d).join("/")).join("  "));
+    check("dial: the position counts up under it", [...seen].filter((t) => / %$/.test(t)).length >= 4, [...seen].join(","));
+    await until("cover.d", 70);
+    await sim.sleep(900);
+    check("dial: arrived, only the position is left", dials.every((d) => texts(d).filter((t) => /^70/.test(t)).length === 1 && !texts(d).some((t) => /^6\d/.test(t))), texts(dials[1]).join("/"));
+    const rest = strip(dials[0]);
+    await sim.sleep(500);
+    check("dial: and stands still", rest === strip(dials[0]));
+    // A wall switch: no target, only the position moves and the icon pulses
+    goal["cover.d"] = 0;
+    await sim.sleep(700);
+    await sim.snapshot(out, "3-dials-moved-elsewhere");
+    check("dial: moved elsewhere, it shows only where it is, with a pulsing icon", dials.every((d) => texts(d).filter((t) => /^\d+ ?%/.test(t)).length === 1 && /<g opacity="0?\.\d+"/.test(strip(d))), dials.map((d) => texts(d).join("/")).join("  "));
+    // A push stops it; the next one goes up again with 100 % as the target
+    sim.dialPress(dials[0]);
+    await sim.sleep(500);
+    check("dial: a push stops it", ha.count("cover.stop_cover cover.d") === 1 && !("cover.d" in goal));
+    sim.dialPress(dials[0]);
+    await sim.sleep(600);
+    check("dial: the next push has a target", texts(dials[0]).some((t) => t.startsWith("100")), texts(dials[0]).join("/"));
+    sim.dialPress(dials[0]);
+    await sim.sleep(700);
+    check("dial: stopped on the way it shows where it stands", texts(dials[0]).some((t) => t.startsWith(String(pos["cover.d"]))) && !texts(dials[0]).some((t) => t.startsWith("100")), `at ${pos["cover.d"]}: ${texts(dials[0]).join("/")}`);
 } catch (e) {
     check(String(e), false);
 } finally {

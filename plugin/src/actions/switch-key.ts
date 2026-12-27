@@ -16,6 +16,7 @@ import { ACCENT } from "../render/svg";
 import { renderArmedKey } from "../render/armed-key";
 import { pulseAt, renderKeyHint, renderSwitchKey } from "../render/switch-key";
 import { optionalLine } from "../ha/lines";
+import { livingOff } from "../transition/living";
 import { Armed } from "./armed";
 import { HaToggle } from "./ha-toggle";
 import { Toggle } from "./toggle";
@@ -187,7 +188,7 @@ export class SwitchKey extends TopicKey<SwitchKeySettings> {
         const haOff = fromHa ? haIconPath(e, ["light"], states?.off) : undefined;
         const state = this.shown(inst);
         const iconOn = mdiPath(s.iconOn) ?? haOn ?? mdiLightbulbOnOutline;
-        const iconOff = mdiPath(s.iconOff) ?? mdiPath(s.iconOn) ?? haOff ?? mdiLightbulbOutline;
+        const iconOff = mdiPath(s.iconOff) ?? livingOff(mdiPath(s.iconOn)) ?? mdiPath(s.iconOn) ?? haOff ?? mdiLightbulbOutline;
         if (this.armed.has(inst.id)) return renderArmedKey(state === "on" ? iconOn : iconOff, colorOn, t("key.press_again"));
         const moving = this.movingFor(inst);
         return renderSwitchKey({

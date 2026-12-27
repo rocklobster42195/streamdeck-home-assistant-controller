@@ -1,7 +1,8 @@
 import { mdiAccount, mdiGarage, mdiGarageOpen, mdiHeart, mdiLock, mdiLockOpenVariant } from "@mdi/js";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { renderSwitchKey } from "../render/switch-key";
-import { livingIcon } from "./living";
+import { mdiPath } from "@rocklobster42195/streamdeck-kit/mdi";
+import { LIVING_CHOICES, livingIcon, livingOff } from "./living";
 import { between, takeApart, Transitions, transitionMs } from "./transition";
 
 const key = (on: boolean, iconOff = mdiAccount, iconOn = mdiHeart, value?: string) => renderSwitchKey({ state: on ? "on" : "off", offline: false, iconOn, iconOff, colorOn: "#ff8800", label: "Desk", value });
@@ -32,6 +33,16 @@ describe("the pictures on the way", () => {
         const back = livingIcon(mdiGarageOpen, mdiGarage)!;
         expect(there(0.25, "#fff")).toBe(back(0.75, "#fff"));
         expect(livingIcon(mdiGarage, mdiLock)).toBeUndefined();
+    });
+
+    it("what the settings offer exists and moves; an on icon knows its off icon", () => {
+        for (const c of LIVING_CHOICES) {
+            expect(mdiPath(c.on.name)).toBe(c.on.path);
+            expect(mdiPath(c.off.name)).toBe(c.off.path);
+            expect(livingIcon(c.off.path, c.on.path)).toBeDefined();
+            expect(livingOff(c.on.path)).toBe(c.off.path);
+        }
+        expect(livingOff(mdiHeart)).toBeUndefined();
     });
 
     it("uses nothing Stream Deck's renderer draws wrongly", () => {

@@ -162,6 +162,25 @@ const LIVING: readonly [string, string, Draw][] = [
     [mdiWindowClosedVariant, mdiWindowOpenVariant, windowOpens],
 ];
 
+/** The pairs to offer in the settings, by the icons' names. */
+export const LIVING_CHOICES = [
+    { id: "lamp", off: { name: "mdiLightbulbOutline", path: mdiLightbulbOutline }, on: { name: "mdiLightbulbOnOutline", path: mdiLightbulbOnOutline } },
+    { id: "lamp_filled", off: { name: "mdiLightbulb", path: mdiLightbulb }, on: { name: "mdiLightbulbOn", path: mdiLightbulbOn } },
+    { id: "switch", off: { name: "mdiToggleSwitchVariantOff", path: mdiToggleSwitchVariantOff }, on: { name: "mdiToggleSwitchVariant", path: mdiToggleSwitchVariant } },
+    { id: "toggle", off: { name: "mdiToggleSwitchOffOutline", path: mdiToggleSwitchOffOutline }, on: { name: "mdiToggleSwitch", path: mdiToggleSwitch } },
+    { id: "fan", off: { name: "mdiFanOff", path: mdiFanOff }, on: { name: "mdiFan", path: mdiFan } },
+    { id: "lock", off: { name: "mdiLock", path: mdiLock }, on: { name: "mdiLockOpenVariant", path: mdiLockOpenVariant } },
+    { id: "garage", off: { name: "mdiGarage", path: mdiGarage }, on: { name: "mdiGarageOpen", path: mdiGarageOpen } },
+    { id: "shutter", off: { name: "mdiWindowShutter", path: mdiWindowShutter }, on: { name: "mdiWindowShutterOpen", path: mdiWindowShutterOpen } },
+    { id: "door", off: { name: "mdiDoorClosed", path: mdiDoorClosed }, on: { name: "mdiDoorOpen", path: mdiDoorOpen } },
+    { id: "window", off: { name: "mdiWindowClosedVariant", path: mdiWindowClosedVariant }, on: { name: "mdiWindowOpenVariant", path: mdiWindowOpenVariant } },
+] as const;
+
+/** The off icon that belongs to an on icon, so that choosing only the lit bulb is enough. */
+export function livingOff(on: string | undefined): string | undefined {
+    return LIVING.find(([off, o]) => o === on && off !== on)?.[0];
+}
+
 /** How one icon turns into the other, `p` from 0 to 1; undefined when they aren't a pair that knows how. */
 export function livingIcon(from: string, to: string): Draw | undefined {
     for (const [off, on, draw] of LIVING) {

@@ -10,6 +10,7 @@ import { initFilledVisibility } from "./filled";
 import { HacFold, initFolds } from "./fold";
 import { HacHaAttribute, HacHaEntity } from "./ha-fields";
 import { HacJsonField } from "./json-field";
+import { HacLivingIcons } from "./living-icons";
 import { HacSecret } from "./secret-field";
 import { HacSources, HacStatesSummary } from "./more";
 import { initStatesCurrent } from "./states-current";
@@ -36,6 +37,7 @@ sd.onReady(() => {
     customElements.define("hac-ha-entity", HacHaEntity);
     customElements.define("hac-secret", HacSecret);
     customElements.define("hac-sources", HacSources);
+    customElements.define("hac-living-icons", HacLivingIcons);
     customElements.define("hac-usage", HacUsage);
     customElements.define("hac-test-message", HacTestMessage);
     customElements.define("hac-states-summary", HacStatesSummary);

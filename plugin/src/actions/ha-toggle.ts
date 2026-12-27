@@ -21,12 +21,15 @@ ha.onEntities((entities) => {
     coverPositions.track(entities);
 });
 
-/** For a key: how far a cover is open (0–100, moving on between reports), and whether it moves; undefined without a position. */
-export function coverNow(entityId: string): { position: number; moving: boolean } | undefined {
+/** For a key: how far a cover is open (0–100, moving on between reports), whether it moves, and whether the picture has to follow; undefined without a position. */
+export function coverNow(entityId: string): { position: number; moving: boolean; changing: boolean } | undefined {
     if (!entityId.startsWith("cover.")) return undefined;
     const ride = coverPositions.ride(entityId);
     const position = transitions.enabled ? ride.position() : ride.known;
-    return position === undefined ? undefined : { position, moving: covers.moving(entityId) || ride.arriving };
+    if (position === undefined) return undefined;
+    const moving = covers.moving(entityId) || ride.arriving;
+    // After the last report the position still glides there for a moment
+    return { position, moving, changing: moving || (transitions.enabled && ride.gliding) };
 }
 
 export class HaToggle {

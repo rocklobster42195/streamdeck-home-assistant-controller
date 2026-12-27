@@ -120,7 +120,7 @@ describe("Transitions", () => {
         const lock = key(true, mdiLock, mdiLockOpenVariant);
         expect(atPosition(lock, mdiLock, mdiLockOpenVariant, 0.5)).toBe(lock);
         const shutter = key(true, mdiWindowShutter, mdiWindowShutterOpen);
-        expect(atPosition(shutter, mdiWindowShutter, mdiWindowShutterOpen, 1)).toBe(shutter);
+        for (const [p, path] of [[0, mdiWindowShutter], [1, mdiWindowShutterOpen]] as const) expect(takeApart(atPosition(shutter, mdiWindowShutter, mdiWindowShutterOpen, p))?.icon?.path).toBe(path);
         const [a, b] = [0.3, 0.7].map((p) => atPosition(shutter, mdiWindowShutter, mdiWindowShutterOpen, p));
         expect(a).not.toBe(b);
         expect(a).not.toBe(shutter);

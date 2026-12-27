@@ -128,11 +128,13 @@ export class SwitchKey extends TopicKey<SwitchKeySettings> {
 
     protected override render(inst: KeyInstance<SwitchKeySettings>): void {
         super.render(inst);
-        if (this.movingFor(inst) === undefined) return;
+        const changing = () => this.movingFor(inst) !== undefined || (this.source(inst) === "ha" && coverNow(inst.settings.entityId ?? "")?.changing === true);
+        if (!changing()) return;
         // Frames until it stands still; the last one draws the icon in full again
         this.ticker.run(inst.id, () => {
+            const more = changing();
             super.render(inst);
-            return this.movingFor(inst) !== undefined;
+            return more;
         });
     }
 

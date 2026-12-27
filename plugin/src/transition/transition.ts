@@ -92,11 +92,13 @@ export function between(from: Parsed, to: Parsed, p: number): string {
 /** The picture with its icon as far open as `position` (0–1); unchanged when its icons can't show that. */
 export function atPosition(image: string, closed: string, open: string, position: number): string {
     const draw = livingPosition(closed, open);
-    // At its ends it is the icon itself
-    const parts = draw && position > 0 && position < 1 ? takeApart(image) : undefined;
+    const parts = draw && takeApart(image);
     if (!draw || !parts?.icon) return image;
     const { x, y, scale, opacity, color } = parts.icon;
-    const icon = `<g opacity="${n(opacity)}" transform="translate(${n(x)} ${n(y)}) scale(${n(scale)})">${draw(position, color)}</g>`;
+    const place = `opacity="${n(opacity)}" transform="translate(${n(x)} ${n(y)}) scale(${n(scale)})"`;
+    // At its ends it is the icon itself, whichever of the two the picture had
+    const end = position <= 0 ? closed : position >= 1 ? open : undefined;
+    const icon = end ? `<path d="${end}" fill="${color}" ${place}/>` : `<g ${place}>${draw(position, color)}</g>`;
     return SVG + Buffer.from(`${parts.open}${parts.rest}${icon}</svg>`).toString("base64");
 }
 

@@ -715,7 +715,9 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
         const position = way?.position === undefined ? undefined : Math.round(way.position);
         const setpoint = follows ? way.position : this.setpoint(inst);
         const percent = d?.unit === "%" && r.min === 0 && r.max === 100;
-        const off = d?.off === true || (way?.position === undefined && d?.toggles === true && this.haToggle.state(inst.id, s.entityId) === "off");
+        // A closed blind isn't off: with a position it shows 0 %, without one Home Assistant's word for closed
+        const cover = this.isCover(inst);
+        const off = d?.off === true || (!(cover && setpoint !== undefined) && way?.position === undefined && d?.toggles === true && this.haToggle.state(inst.id, s.entityId) === "off");
         const view: Omit<SliderView, "look"> = {
             background: this.background(inst),
             setpoint,
@@ -735,7 +737,7 @@ export class SliderDial extends SingletonAction<SliderDialSettings> {
             off,
             // A thermostat's mode in HA's words ("Heizen", "Automatisch"); "Aus" shows as off; a light's effect or colour temperature
             status: d?.modes && e && !d.off ? ha.stateText(e) : this.isLight(inst) && !off ? lightInfo(e) : undefined,
-            offText: t("key.off"),
+            offText: cover && e ? ha.stateText(e, "closed") : t("key.off"),
             offline: ha.state !== "online" || !e || e.state === "unavailable",
             adjusting: Date.now() < inst.adjustingUntil,
         };

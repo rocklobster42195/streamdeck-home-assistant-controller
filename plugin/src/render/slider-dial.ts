@@ -225,7 +225,7 @@ function open(v: SliderView): string[] {
     const top = v.off && thermostat ? v.offText : v.status;
     if (top) parts.push(text(RING.cx, 33, top, { size: 11, color: dim ? DIM : SOFT, anchor: "middle", maxWidth: 60 }));
     const color = dim ? DIM : v.adjusting ? "#ffffff" : "#f2f2f4";
-    if (v.off && !thermostat) parts.push(text(RING.cx, 58, v.offText, { size: fitSize(v.offText, 20, 62, 12), color: DIM, weight: "bold", anchor: "middle" }));
+    if (v.off && !thermostat) parts.push(text(RING.cx, 58, v.offText, { size: fitSize(v.offText, 20, 62, 10), color: DIM, weight: "bold", anchor: "middle" }));
     else if (v.setpointText !== undefined) parts.push(bigNumber(v.setpointText, unit, thermostat ? 63 : 60, color));
     if (s.small !== undefined && (v.actualText ?? v.underText) !== undefined) parts.push(text(RING.cx, 95, s.small, { size: 11, color: dim ? DIM : SOFT, anchor: "middle" }));
     if (v.label?.trim()) parts.push(text(4, 16, v.label.trim(), { size: 12, color: dim ? DIM : SOFT, maxWidth: 52 }));

@@ -21,6 +21,7 @@ const entities = {
     "cover.a": blind({ friendly_name: "Rollladen" }),
     "cover.b": blind({ friendly_name: "Markise" }),
     "cover.nostop": blind({ friendly_name: "Ohne Stopp", supported_features: 3, current_position: undefined }),
+    "cover.gate": blind({ friendly_name: "Tor", device_class: "gate", supported_features: 3, current_position: undefined }),
     "cover.d": blind({ friendly_name: "Wintergarten" }),
     "cover.garage": blind({ friendly_name: "Garage", device_class: "garage" }),
 };
@@ -288,6 +289,16 @@ try {
     sim.dialPress(dials[0]);
     await sim.sleep(2000);
     check("dial: stopped on the way it shows where it stands", texts(dials[0]).some((t) => t.startsWith(String(pos["cover.d"]))) && !texts(dials[0]).some((t) => t.startsWith("100")), `at ${pos["cover.d"]}: ${texts(dials[0]).join("/")}`);
+
+    // Closed isn't off: 0 % with a position, Home Assistant's word without one
+    pos["cover.d"] = 0;
+    stand("cover.d");
+    await sim.sleep(2500);
+    check("dial: a closed blind shows 0 %, not Off", dials.every((d) => texts(d).some((t) => /^0( ?%)?$/.test(t)) && !texts(d).includes("Off")), dials.map((d) => texts(d).join("/")).join("  "));
+    const gates = ["open", "half", "ring", "pie"].map((look, column) => sim.add("slider", { source: "ha", entityId: "cover.gate", look, step: "10", panoramaMember: false }, { column, controller: "Encoder" }));
+    await sim.sleep(500);
+    check("dial: a closed gate without a position shows closed, not Off", gates.every((d) => texts(d).some((t) => /closed/i.test(t)) && !texts(d).includes("Off")), gates.map((d) => texts(d).join("/")).join("  "));
+    await sim.snapshot(out, "4-dials-closed-gate");
 } catch (e) {
     check(String(e), false);
 } finally {

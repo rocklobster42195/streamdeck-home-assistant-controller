@@ -1,7 +1,7 @@
 {
     "$schema": "https://schemas.elgato.com/streamdeck/plugins/manifest.json",
     "Name": "Home Assistant Controller",
-    "Version": "0.1.2.4",
+    "Version": "0.1.2.5",
     "Author": "Boris Kemper",
     "Category": "Home Assistant Controller",
     "CategoryIcon": "imgs/plugin/category-icon",

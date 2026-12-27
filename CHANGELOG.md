@@ -4,6 +4,8 @@ All notable changes to the Home Assistant Controller are documented here.
 
 ## [Unreleased]
 
+## [0.1.2-beta.3] — 2026-12-27
+
 ### Added
 - **Transparent background for the keys.** "Background of all keys" in the settings window of every key: with **Transparent**, the background picture of your Stream Deck page shows through, and symbols and texts get a soft shadow so they stay readable. One choice for all keys of the plugin; black stays the default. Night mode darkens the picture behind the keys, too. Keys filled with a colour ("Press again", a new message) look as before.
 

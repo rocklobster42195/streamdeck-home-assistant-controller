@@ -17,7 +17,7 @@ import streamDeck, {
     type WillDisappearEvent,
 } from "@elgato/streamdeck";
 import type { JsonObject } from "@elgato/utils";
-import { FrameTicker, isFeedbackPlaying, LatestSender, ListController, OptimisticStore, playFeedback, rowStateFromSettings } from "@rocklobster42195/streamdeck-kit";
+import { FrameTicker, isFeedbackPlaying, LatestSender, ListController, OptimisticStore, playFeedback, pulseAt, rowStateFromSettings } from "@rocklobster42195/streamdeck-kit";
 import { mdiPath } from "@rocklobster42195/streamdeck-kit/mdi";
 import { mdiKnob } from "@mdi/js";
 import type { HassEntity } from "home-assistant-js-websocket";
@@ -38,7 +38,6 @@ import { formatNumber, stepValue, toPercent, type SliderRange } from "../mqtt/sl
 import { numberSetting, shownValue, zonesOf } from "../mqtt/value-state";
 import { showDial } from "../night/screen";
 import { Needle } from "../render/needle";
-import { pulseAt } from "../render/switch-key";
 import { BAR_LAYOUT, barValue, renderSliderBar, type SliderBarFeedback } from "../render/slider-bar";
 import { renderSliderAsk, renderSliderDial, renderSliderMessage, type SliderView } from "../render/slider-dial";
 import { pressListenTopic, pressState, runPress, type PressSettings } from "./press-action";

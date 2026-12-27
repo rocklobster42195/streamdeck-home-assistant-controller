@@ -3,7 +3,7 @@
 // a redraw when its entity, one of its topics or a connection changes, and the device's
 // availability. Subclasses draw the key and react to a press; the optional second action on a long
 // press is the same for all of them and lives here.
-import { isFeedbackPlaying, playFeedback, type FeedbackKind } from "@rocklobster42195/streamdeck-kit";
+import { isFeedbackPlaying, LongPress, playFeedback, type FeedbackKind } from "@rocklobster42195/streamdeck-kit";
 import streamDeck, { type DidReceiveSettingsEvent, type KeyAction, type KeyDownEvent, type KeyUpEvent, SingletonAction, type TitleParametersDidChangeEvent, type WillAppearEvent, type WillDisappearEvent } from "@elgato/streamdeck";
 import type { JsonObject } from "@elgato/utils";
 import type { HassEntity } from "home-assistant-js-websocket";
@@ -19,7 +19,6 @@ import { renderKeyHint } from "../render/switch-key";
 import { mdiGestureTapHold } from "@mdi/js";
 import { Armed } from "./armed";
 import { HaToggle } from "./ha-toggle";
-import { LongPress } from "./long-press";
 import { transitions } from "../transition/shared";
 import { keyLabel, sourceOf, type Source, type SourceSettings } from "../source";
 

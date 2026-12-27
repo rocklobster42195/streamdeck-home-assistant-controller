@@ -1,12 +1,12 @@
 // Multi-state key: chooses from a list of values (fan off → 1 → 2 → 3, a mode, a scene list): short
-// presses look through them, holding the key selects (browse.ts); with only two it simply switches,
+// presses look through them, holding the key selects (the kit's Browse); with only two it simply switches,
 // and shows the current one with its own name, icon and colour: the options of an HA select
 // (select_option), the positions of a cover (while it moves, its icon and a number show how far it is; a press then stops
 // it), or values sent to an MQTT topic. The next state shows at once and goes back if
 // the device doesn't confirm within 3 s.
 import streamDeck, { action } from "@elgato/streamdeck";
 import type { JsonObject } from "@elgato/utils";
-import { FrameTicker, OptimisticStore, renderMultiStateKey } from "@rocklobster42195/streamdeck-kit";
+import { Browse, FrameTicker, OptimisticStore, pulseAt, renderBrowseKey, renderMultiStateKey } from "@rocklobster42195/streamdeck-kit";
 import { mdiPath } from "@rocklobster42195/streamdeck-kit/mdi";
 import { mdiFan, mdiFormatListNumbered } from "@mdi/js";
 import type { HassEntity } from "home-assistant-js-websocket";
@@ -19,10 +19,8 @@ import { nextIndex, stateCommand, stateIndex, stateOptions, type StateOption } f
 import { readValue } from "../mqtt/payload";
 import { ACCENT, dimmed } from "../render/svg";
 import { renderArmedKey } from "../render/armed-key";
-import { pulseAt, renderKeyHint } from "../render/switch-key";
-import { renderBrowseKey } from "../render/browse-key";
+import { renderKeyHint } from "../render/switch-key";
 import { Armed } from "./armed";
-import { Browse } from "./browse";
 import { livingPosition } from "../transition/living";
 import { transitions } from "../transition/shared";
 import { atPosition } from "../transition/transition";

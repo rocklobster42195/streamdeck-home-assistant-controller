@@ -27,12 +27,6 @@ export type SwitchKeyView = {
 };
 
 const OFF_INK = KEY_TIERS.off;
-const PULSE_MS = 1200;
-
-/** The icon's opacity `ms` after the movement began: from full down to a third and back, over and over. */
-export function pulseAt(ms: number): number {
-    return Math.round((0.675 + 0.325 * Math.cos((2 * Math.PI * ms) / PULSE_MS)) * 100) / 100;
-}
 
 export function renderSwitchKey(v: SwitchKeyView): string {
     // The state's colour; none: grey (off without a colour, unknown, offline)

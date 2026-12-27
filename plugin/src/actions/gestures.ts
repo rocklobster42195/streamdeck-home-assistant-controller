@@ -1,6 +1,6 @@
 // Tells apart how a key or a pushed dial is used: a press, a double press or a long press. Waiting
 // for a possible second press delays the single one a little; without `double` it counts on release.
-import { LONG_PRESS_MS } from "./long-press";
+import { LONG_PRESS_MS } from "@rocklobster42195/streamdeck-kit";
 
 export type Gesture = "press" | "double_press" | "long_press";
 

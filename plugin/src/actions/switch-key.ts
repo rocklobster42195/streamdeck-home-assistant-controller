@@ -4,7 +4,7 @@
 // whose colour ranges can colour the icon while on.
 import streamDeck, { action } from "@elgato/streamdeck";
 import type { JsonObject } from "@elgato/utils";
-import { FrameTicker, zoneColor } from "@rocklobster42195/streamdeck-kit";
+import { FrameTicker, pulseAt, zoneColor } from "@rocklobster42195/streamdeck-kit";
 import { mdiPath } from "@rocklobster42195/streamdeck-kit/mdi";
 import { mdiLightbulbOnOutline, mdiLightbulbOutline, mdiToggleSwitchOffOutline } from "@mdi/js";
 import { ha } from "../ha/connection";
@@ -14,7 +14,7 @@ import type { SwitchState, SwitchTopics } from "../mqtt/switch-state";
 import { shownValue, zonesOf } from "../mqtt/value-state";
 import { ACCENT } from "../render/svg";
 import { renderArmedKey } from "../render/armed-key";
-import { pulseAt, renderKeyHint, renderSwitchKey } from "../render/switch-key";
+import { renderKeyHint, renderSwitchKey } from "../render/switch-key";
 import { optionalLine } from "../ha/lines";
 import { livingOff, livingPosition } from "../transition/living";
 import { transitions } from "../transition/shared";

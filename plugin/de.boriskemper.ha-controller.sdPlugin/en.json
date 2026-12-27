@@ -92,6 +92,8 @@
 			"color_off_lock": "Colour when unlocked",
 			"color_on_cover": "Colour when open",
 			"color_off_cover": "Colour when closed",
+			"animate_icons": "Animate icons",
+			"animate_icons_hint": "Icons move when their state changes. For all keys of this plugin.",
 			"advanced": "Advanced",
 			"command_topic": "Command topic",
 			"command_topic_placeholder": "Same as the state topic",

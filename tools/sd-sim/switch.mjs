@@ -76,6 +76,8 @@ try {
     await sim.waitFor(() => received.some((m) => m.topic === "zigbee2mqtt/Wohnzimmer Lampe/set"), 3000, "lamp command");
     const cmd = received.find((m) => m.topic === "zigbee2mqtt/Wohnzimmer Lampe/set");
     check("the lamp gets the template filled", cmd?.payload === '{"state":"ON"}', cmd?.payload);
+    // Its icon is on the way for half a second
+    await sim.sleep(700);
     const onImage = sim.state.slots.get(lamp).image;
 
     // Plug: press → OFF to cmnd/…, no answer: shows off, then back to on after 3 s

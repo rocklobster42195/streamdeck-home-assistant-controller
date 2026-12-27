@@ -1,6 +1,6 @@
 // Multi-state key: steps through a list of values (fan off → 1 → 2 → 3, a mode, a scene list)
 // and shows the current one with its own name, icon and colour: the options of an HA select
-// (select_option), the positions of a cover (its icon pulses while it moves, a press then stops
+// (select_option), the positions of a cover (the state it left pulses while it moves, a press then stops
 // it), or values sent to an MQTT topic. The next state shows at once and goes back if
 // the device doesn't confirm within 3 s.
 import streamDeck, { action } from "@elgato/streamdeck";
@@ -54,6 +54,8 @@ export class MultiStateKey extends TopicKey<MultiStateKeySettings> {
     /** A garage door or gate asks before it opens, as on the Switch key. */
     private readonly armed = new Armed((id) => this.redraw(id));
     private readonly movingSince = new Map<string, number>();
+    /** The state before the movement: shown until it has arrived. */
+    private readonly settled = new Map<string, number>();
     private readonly ticker = new FrameTicker(100);
 
     protected override readonly haCapable = true;
@@ -124,6 +126,19 @@ export class MultiStateKey extends TopicKey<MultiStateKeySettings> {
         return this.optimistic.apply(inst.id, { index: this.reported(inst) }).index;
     }
 
+    /** The state to show: while a cover moves still the old one. */
+    private shown(inst: KeyInstance<MultiStateKeySettings>): number {
+        const index = this.current(inst);
+        if (this.moving(inst)) return this.settled.get(inst.id) ?? index;
+        this.settled.set(inst.id, index);
+        return index;
+    }
+
+    protected override stateShown(inst: KeyInstance<MultiStateKeySettings>): string | undefined {
+        const index = this.shown(inst);
+        return this.armed.has(inst.id) || (index < 0 && !this.isCover(inst)) ? undefined : String(index);
+    }
+
     protected override press(inst: KeyInstance<MultiStateKeySettings>, inMulti: boolean): void {
         const s = inst.settings;
         const options = stateOptions(s.states);
@@ -179,6 +194,7 @@ export class MultiStateKey extends TopicKey<MultiStateKeySettings> {
     protected override disappeared(inst: KeyInstance<MultiStateKeySettings>): void {
         this.ticker.stop(inst.id);
         this.movingSince.delete(inst.id);
+        this.settled.delete(inst.id);
         this.targets.delete(inst.id);
         this.armed.forget(inst.id);
         clearTimeout(this.revertTimers.get(inst.id));
@@ -196,13 +212,15 @@ export class MultiStateKey extends TopicKey<MultiStateKeySettings> {
         const options = stateOptions(s.states);
         if (!fromHa && !s.stateTopic?.trim() && !s.commandTopic?.trim()) return renderKeyHint(t("key.choose_topic"), mdiFormatListNumbered);
         if (!options.length) return renderKeyHint(t("key.add_states"), mdiFormatListNumbered);
-        const index = this.current(inst);
+        const index = this.shown(inst);
         const o = index >= 0 ? options[index] : undefined;
         const since = this.movingSince.get(inst.id);
         // A cover standing between two states: known, but none of the dots, so no question mark
         const between = !o && this.isCover(inst) ? coverText(this.entity(inst)) : undefined;
+        // Home Assistant's icon while a cover moves is an arrow; the key keeps that of the state it shows
+        const coverEnd = this.isCover(inst) && o ? (o.value === "closed" || o.value === "0" ? "closed" : "open") : undefined;
         const color = o?.color || (between ? "#c8c8cc" : ACCENT);
-        const icon = mdiPath(o?.icon) ?? mdiPath(options.find((x) => x.icon)?.icon) ?? (fromHa ? haIconPath(this.entity(inst)) : undefined) ?? mdiFan;
+        const icon = mdiPath(o?.icon) ?? mdiPath(options.find((x) => x.icon)?.icon) ?? (fromHa ? haIconPath(this.entity(inst), [], coverEnd) : undefined) ?? mdiFan;
         if (this.armed.has(inst.id)) return renderArmedKey(icon, color, t("key.press_again"));
         return renderMultiStateKey({
             index: between ? options.length : index,

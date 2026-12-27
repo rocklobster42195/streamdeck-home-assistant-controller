@@ -100,13 +100,13 @@ try {
         await sim.sleep(100);
         frames.add(sim.state.slots.get(multi).image);
     }
-    check("Multi-state: closed goes on to open, with a pulsing icon", ha.count("cover.open_cover cover.b") === 1 && frames.size > 5 && text(multi).includes("Open"), `${frames.size} pictures`);
+    check("Multi-state: closed goes on to open, with a pulsing icon", ha.count("cover.open_cover cover.b") === 1 && frames.size > 5 && text(multi).includes("Closed"), `${frames.size} pictures`);
     await until("cover.b", 100);
     sim.press(multi);
     await sim.sleep(700);
-    check("then to 50 %, named so on the way", ha.count("cover.set_cover_position cover.b") === 1 && text(multi).includes("Half"));
+    check("then to 50 %; on the way it still shows open", ha.count("cover.set_cover_position cover.b") === 1 && text(multi).includes("Open"));
     await until("cover.b", 50);
-    await sim.sleep(300);
+    await sim.sleep(700);
     const still = sim.state.slots.get(multi).image;
     await sim.sleep(500);
     check("and stands still there", still === sim.state.slots.get(multi).image && text(multi).includes("Half"));

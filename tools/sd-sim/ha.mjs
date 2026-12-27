@@ -76,11 +76,31 @@ try {
         frames.add(image());
     }
     check("the icon pulses while the lock moves", frames.size > 5, `${frames.size} pictures`);
+    const svg = () => Buffer.from(image().split(",")[1], "base64").toString().toLowerCase();
+    check("and the key still shows the old state", svg().includes("#e30018") && !svg().includes("#3ddc84"));
     setState("locked");
-    await sim.sleep(300);
+    const way = new Set();
+    for (let i = 0; i < 35; i++) {
+        await sim.sleep(20);
+        way.add(image());
+    }
+    check("then the icon moves to the new one", way.size > 6 && svg().includes("#3ddc84"), `${way.size} pictures`);
     const still = image();
     await sim.sleep(600);
     check("and stands still once it is locked", image() === still && !frames.has(undefined));
+    const pictures = async (act) => {
+        const from = sim.state.log.length;
+        act();
+        await sim.sleep(700);
+        return sim.state.log.slice(from).filter((m) => m.event === "setImage" && m.context === k.back).length;
+    };
+    sim.remove(k.back);
+    const shownAgain = await pictures(() => sim.add("switch", { source: "ha", entityId: "lock.back", colorOn: "#3ddc84", colorOff: "#e30018" }, { column: 0, row: 1 }));
+    check("nothing moves when the page comes back", shownAgain === 1, `${shownAgain} pictures`);
+    sim.setGlobalSettings({ ...sim.state.globalSettings, animateIcons: false });
+    const off = await pictures(() => setState("unlocked"));
+    check("nor when the animation is switched off", off === 1, `${off} pictures`);
+    sim.setGlobalSettings({ ...sim.state.globalSettings, animateIcons: true });
 
     if (process.platform === "win32") {
         const g = () => sim.state.globalSettings;

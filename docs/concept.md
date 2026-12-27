@@ -132,6 +132,13 @@ The window **closes with the PI** (another key clicked, Stream Deck closed). Set
 
 Idea (to be decided): the PI stays short (device, name, icon, "More settings …"), the window holds the roomy parts (device picker by area, colour ranges, value lines and attributes, MQTT details, the connections). Fallback without the window: collapsed sections, MQTT parts hidden while no broker is set up. A candidate for the kit, as the whole family has long PIs.
 
+## Icon transitions (grilled and built 2026-12-27)
+
+- **Code:** `transition/`: `Transitions` gets every finished key picture with the state it shows and draws the way between two states; the icon is the first large path in the picture, so the renderers know nothing of it. `living.ts` holds the pairs that move themselves (0.5 s); any other icon zooms through (0.35 s). A picture every 40 ms, only while something moves.
+- **When:** only when `stateShown()` changes: not on a page change, at the start, after other settings, or for a number that keeps its icon. While a lock or cover moves, the state it left pulses; the animation follows when it has arrived.
+- **Drawing:** only shapes Qt's SVG renderer is sure to know (no clip paths, masks, filters or percentages).
+- **Setting:** `animateIcons` (global, on by default). To move into the kit once it has proven itself, for all plugins of the family.
+
 ## Panorama effects across plugins (grilled 2026-10-01, next)
 
 Grill notes in the kit: `notes/2026-10-01-cross-plugin-panorama-grill.md` (in `C:/dev/streamdeck/streamdeck-kit`). HA-C's Slider dials get the kit's Panorama effects behind all looks (scrims behind ring, value and name). One Panorama runs across adjacent dials of different plugins: the plugin with the leftmost dial leads and streams the others their SVG slices over deckbus; its dial's settings apply. Without a partner, HA-C runs its own Panorama over its own dials. HA-C's effects can take their colour from the light and a level from an HA entity. Order: kit, MA-C + XR-C, then HA-C.

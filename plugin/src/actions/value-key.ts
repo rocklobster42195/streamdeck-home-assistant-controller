@@ -130,6 +130,25 @@ export class ValueKey extends TopicKey<ValueKeySettings> {
         return `${v.text ?? "–"}${unit ? ` ${unit}` : ""}`;
     }
 
+    /** A text state (open, cloudy) or what a press switches; a number only where it changes the icon (a battery's level). */
+    protected override stateShown(inst: KeyInstance<ValueKeySettings>): string | undefined {
+        const s = inst.settings;
+        if (this.armed.has(inst.id)) return undefined;
+        const fromHa = this.source(inst) === "ha";
+        const v = fromHa ? shownValue(ha.read(this.entity(inst), s.attribute).payload, undefined, s.decimals) : shownValue(this.payload(s.stateTopic), s.field, s.decimals);
+        if (v.text === undefined) return undefined;
+        const icon = fromHa && !mdiPath(s.icon) ? haIconPath(this.entity(inst)) : undefined;
+        return `${v.number === undefined ? v.text : ""}|${icon ?? ""}|${this.toggled(inst) ?? ""}`;
+    }
+
+    /** The state of what a press switches; undefined when it switches nothing. */
+    private toggled(inst: KeyInstance<ValueKeySettings>): string | undefined {
+        const s = inst.settings;
+        if (this.source(inst) !== "ha") return pressState(s, this.toggle, inst.id);
+        const target = s.pressAction === "toggle" ? s.pressEntityId?.trim() : undefined;
+        return target ? this.haToggle.state(inst.id, target) : undefined;
+    }
+
     protected override image(inst: KeyInstance<ValueKeySettings>): string {
         const s = inst.settings;
         const t = (k: string) => streamDeck.i18n.t(k);
@@ -141,7 +160,7 @@ export class ValueKey extends TopicKey<ValueKeySettings> {
         const e = fromHa ? this.entity(inst) : undefined;
         const haV = ha.read(e, s.attribute);
         const v = fromHa ? shownValue(haV.payload, undefined, s.decimals) : shownValue(this.payload(s.stateTopic), s.field, s.decimals);
-        const toggled = fromHa ? (s.pressAction === "toggle" && s.pressEntityId?.trim() ? this.haToggle.state(inst.id, s.pressEntityId.trim()) : undefined) : pressState(s, this.toggle, inst.id);
+        const toggled = this.toggled(inst);
         return renderValueKey({
             look: s.look === "gauge" || s.look === "open" ? s.look : "text",
             text: v.text,

@@ -20,6 +20,7 @@ import { mdiGestureTapHold } from "@mdi/js";
 import { Armed } from "./armed";
 import { HaToggle } from "./ha-toggle";
 import { LongPress } from "./long-press";
+import { transitions } from "../transition/shared";
 import { keyLabel, sourceOf, type Source, type SourceSettings } from "../source";
 
 export type TopicKeySettings = SourceSettings & {
@@ -65,7 +66,10 @@ export abstract class TopicKey<S extends TopicKeySettings> extends SingletonActi
             for (const inst of this.instances.values()) this.render(inst);
         });
         ha.onIcons(() => {
-            for (const inst of this.instances.values()) this.render(inst);
+            for (const inst of this.instances.values()) {
+                transitions.cut(inst.id);
+                this.render(inst);
+            }
         });
         ha.onEntities((entities) => {
             for (const inst of this.instances.values()) {
@@ -84,6 +88,10 @@ export abstract class TopicKey<S extends TopicKeySettings> extends SingletonActi
     /** Topics the key reads (state, availability, …); empty strings are ignored. */
     protected abstract topicsOf(settings: S): (string | undefined)[];
     protected abstract image(inst: KeyInstance<S>): string;
+    /** The state the picture shows: when it changes, the icon moves (transition/). None: it changes at once. */
+    protected stateShown(_inst: KeyInstance<S>): string | undefined {
+        return undefined;
+    }
     /** `inMulti`: run by a multi action, where nobody can press a second time. */
     protected abstract press(inst: KeyInstance<S>, inMulti: boolean): void;
     /** A topic of the key received a message (default: redraw). */
@@ -157,6 +165,7 @@ export abstract class TopicKey<S extends TopicKeySettings> extends SingletonActi
         this.longArmed.forget(inst.id);
         this.longToggle.forget(inst.id);
         broker.release(inst.id);
+        transitions.forget(inst.id);
         this.instances.delete(inst.id);
     }
 
@@ -164,6 +173,7 @@ export abstract class TopicKey<S extends TopicKeySettings> extends SingletonActi
         const inst = this.instances.get(ev.action.id);
         if (!inst) return;
         inst.settings = ev.payload.settings;
+        transitions.cut(inst.id);
         this.listen(inst);
         this.render(inst);
     }
@@ -241,12 +251,17 @@ export abstract class TopicKey<S extends TopicKeySettings> extends SingletonActi
         // The feedback owns the key while it plays; the key redraws when it ends
         if (isFeedbackPlaying(inst.id)) return;
         inst.seen = this.entityIds(inst).map((id) => ha.entities[id]);
-        const image = this.longArmed.has(inst.id)
+        const asks = this.longArmed.has(inst.id);
+        const image = asks
             ? renderArmedKey(haIconPath(ha.entities[inst.settings.longEntityId?.trim() ?? ""]) ?? mdiGestureTapHold, ACCENT, streamDeck.i18n.t("key.press_again"))
             : this.image(inst);
         if (image === inst.lastImage) return;
         inst.lastImage = image;
-        void showKey(inst.action, image).catch((e) => streamDeck.logger.warn(`[${this.name}] setImage failed`, e));
+        transitions.show(inst.id, image, asks || this.isOffline(inst) ? undefined : this.stateShown(inst), (frame) => {
+            // A frame must not come between the check mark's
+            if (isFeedbackPlaying(inst.id)) return;
+            void showKey(inst.action, frame).catch((e) => streamDeck.logger.warn(`[${this.name}] setImage failed`, e));
+        });
     }
 
     private listen(inst: KeyInstance<S>): void {

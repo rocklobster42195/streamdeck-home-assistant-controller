@@ -10,7 +10,7 @@ import { mdiLightbulbOnOutline, mdiLightbulbOutline, mdiToggleSwitchOffOutline }
 import { ha } from "../ha/connection";
 import { haName, haOnOffStates, opensUp } from "../ha/entities";
 import { haIconPath } from "../ha/icons";
-import type { SwitchTopics } from "../mqtt/switch-state";
+import type { SwitchState, SwitchTopics } from "../mqtt/switch-state";
 import { shownValue, zonesOf } from "../mqtt/value-state";
 import { ACCENT } from "../render/svg";
 import { renderArmedKey } from "../render/armed-key";
@@ -59,6 +59,8 @@ export class SwitchKey extends TopicKey<SwitchKeySettings> {
     private readonly armed = new Armed((id) => this.redraw(id));
     /** Keys whose lock or cover is moving, since when; their icon pulses. */
     private readonly movingSince = new Map<string, number>();
+    /** The state before the movement: shown until it has arrived. */
+    private readonly settled = new Map<string, SwitchState>();
     private readonly ticker = new FrameTicker(100);
 
     protected override readonly haCapable = true;
@@ -91,6 +93,21 @@ export class SwitchKey extends TopicKey<SwitchKeySettings> {
         }
         if (!s.valueTopic?.trim()) return undefined;
         return { ...shownValue(this.payload(s.valueTopic), s.valueField, s.valueDecimals), unit: s.valueUnit?.trim() };
+    }
+
+    /** The state to show: while a lock or cover moves still the old one, so the key never says what isn't so yet. */
+    private shown(inst: KeyInstance<SwitchKeySettings>): SwitchState {
+        const s = inst.settings;
+        const state = this.source(inst) === "ha" ? this.haToggle.state(inst.id, s.entityId!) : this.toggle.state(inst.id, s);
+        if (this.movingFor(inst) !== undefined) return this.settled.get(inst.id) ?? state;
+        this.settled.set(inst.id, state);
+        return state;
+    }
+
+    protected override stateShown(inst: KeyInstance<SwitchKeySettings>): string | undefined {
+        if (this.armed.has(inst.id)) return undefined;
+        const state = this.shown(inst);
+        return state === "unknown" ? undefined : state;
     }
 
     /** How long the key's lock or cover has been moving; undefined while it stands still. */
@@ -146,6 +163,7 @@ export class SwitchKey extends TopicKey<SwitchKeySettings> {
     protected override disappeared(inst: KeyInstance<SwitchKeySettings>): void {
         this.ticker.stop(inst.id);
         this.movingSince.delete(inst.id);
+        this.settled.delete(inst.id);
         this.armed.forget(inst.id);
         this.toggle.forget(inst.id);
         this.haToggle.forget(inst.id);
@@ -167,7 +185,7 @@ export class SwitchKey extends TopicKey<SwitchKeySettings> {
         const states = fromHa ? haOnOffStates(s.entityId ?? "") : undefined;
         const haOn = fromHa ? haIconPath(e, ["light"], states?.on) : undefined;
         const haOff = fromHa ? haIconPath(e, ["light"], states?.off) : undefined;
-        const state = fromHa ? this.haToggle.state(inst.id, s.entityId!) : this.toggle.state(inst.id, s);
+        const state = this.shown(inst);
         const iconOn = mdiPath(s.iconOn) ?? haOn ?? mdiLightbulbOnOutline;
         const iconOff = mdiPath(s.iconOff) ?? mdiPath(s.iconOn) ?? haOff ?? mdiLightbulbOutline;
         if (this.armed.has(inst.id)) return renderArmedKey(state === "on" ? iconOn : iconOff, colorOn, t("key.press_again"));

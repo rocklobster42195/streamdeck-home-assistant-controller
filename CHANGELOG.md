@@ -4,6 +4,12 @@ All notable changes to the Home Assistant Controller are documented here.
 
 ## [Unreleased]
 
+### Added
+- **Icons move when their state changes** on the Switch, Value and Multi-state keys. Well-known ones move themselves: a lamp grows its rays, a lock's shackle swings open, a garage door and a shutter roll up, a fan spins, a switch's knob slides, a door and a window open. Every other icon zooms through to the next. Colours, frame and texts fade along. "Animate icons" in the settings window (Advanced) switches it off for all keys.
+
+### Changed
+- **While a lock or cover moves, the key still shows the state it comes from**, pulsing, and changes with the animation once it has arrived. Before, it already showed where it was going. On the Multi-state key this includes the state's name.
+
 ## [0.1.2-beta.1] — 2026-12-26
 
 The first beta.

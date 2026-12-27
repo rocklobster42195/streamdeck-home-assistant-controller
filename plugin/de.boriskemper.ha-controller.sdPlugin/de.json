@@ -92,6 +92,8 @@
 			"color_off_lock": "Farbe aufgeschlossen",
 			"color_on_cover": "Farbe offen",
 			"color_off_cover": "Farbe geschlossen",
+			"animate_icons": "Symbole animieren",
+			"animate_icons_hint": "Symbole bewegen sich, wenn sich der Zustand ändert. Gilt für alle Tasten dieses Plugins.",
 			"advanced": "Erweitert",
 			"command_topic": "Befehls-Topic",
 			"command_topic_placeholder": "Wie das Status-Topic",

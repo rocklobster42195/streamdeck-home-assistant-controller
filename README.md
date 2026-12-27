@@ -95,7 +95,7 @@ Steps through a list on every press, e.g. a fan off → 1 → 2 → 3 → off, a
 
 - Each state has a name, an icon and a colour; dots under the name show where you are in the list. The short panel shows the states in one line; a click opens them in the settings window.
 - **With Home Assistant:** pick a *select* or *input select*. Its options become the states; remove the ones the key should skip. *How it works:* HA-C calls `select.select_option` with the next option.
-- **Covers** step through open, 50 % and closed; add any other position as a state with its number (0 closed, 100 open). The icon pulses while the cover moves, a press then stops it, and the next one goes on with the list. Garage doors and gates ask before they open.
+- **Covers** step through open, 50 % and closed; add any other position as a state with its number (0 closed, 100 open). While the cover moves, the state it left pulses; a press then stops it, and the next one goes on with the list. Garage doors and gates ask before they open.
 - **With MQTT:** "Add …" takes the value the device reports right now into the list.
 
 ### A second action on a long press
@@ -201,6 +201,7 @@ The **Device** field lists what fits the action: lights and switches for the Swi
 
 - **Names:** HA-C writes the key's name under its icon: your own, or the one from Home Assistant. **No name** hides it. If you type a **title** in Stream Deck instead, HA-C leaves its own name out, so the two never overlap. Names are white by default; **Name in the key's colour** colours them.
 - **Icons:** keys show the icon Home Assistant shows for the entity, and it changes with the state as in HA: a cloud or a sun for the weather, a battery's level, a lock open or closed. An icon you set on the entity in HA wins; one you pick on the key wins over that. *How it works:* HA-C asks HA for its icon tables (`frontend/get_icons`) and picks the icon as HA's own frontend does.
+- **Animated:** when the state changes, the icon moves: a lock's shackle swings open, a garage door or shutter rolls up, a lamp grows its rays, a fan spins, a door or window opens; other icons zoom through to the next one. While a lock or cover is on its way, the old icon pulses until it has arrived. Nothing moves when you change the page. **Animate icons** in the settings window under Advanced switches it off for all keys.
 - **Colours:** the colour picker offers 17 standard colours around the colour wheel, your recent colours, a colour wheel with brightness, hex and R/G/B.
 
 ## Your Stream Deck in Home Assistant

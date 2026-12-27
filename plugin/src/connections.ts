@@ -5,6 +5,7 @@
 import streamDeck from "@elgato/streamdeck";
 import type { JsonObject } from "@elgato/utils";
 import { ha } from "./ha/connection";
+import { transitions } from "./transition/shared";
 import { configureHaDevice, deckEntities, haDeviceWill } from "./ha-device/device";
 import type { StoredDecks } from "./ha-device/decks";
 import { newClientId } from "./mqtt/broker";
@@ -32,6 +33,8 @@ export type GlobalSettings = {
     clientId?: string;
     /** "Stream Deck in Home Assistant anzeigen": the bridge device and its sensors (off by default). */
     haDevice?: boolean;
+    /** "Symbole animieren": icons move when their state changes (on unless switched off). */
+    animateIcons?: boolean;
     /** Coverlicht keys that are on, so they go on after a restart (id → settings, last seen). */
     coverLights?: Record<string, { settings: JsonObject; seen: number }>;
     /** The Event and Message keys seen, by deck: they stay in HA while their page isn't shown. */
@@ -105,6 +108,7 @@ function apply(settings: GlobalSettings): void {
         haDecks: current.haDecks ?? settings.haDecks,
         ...secrets,
     };
+    transitions.enabled = current.animateIcons !== false;
     connect();
     if (current.clientId) configureHaDevice(!!current.haDevice, current.clientId, current.haDecks);
 }

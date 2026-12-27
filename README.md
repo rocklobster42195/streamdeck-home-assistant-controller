@@ -91,11 +91,14 @@ Runs something once on every press: a Home Assistant scene, script, button or au
 
 ### Multi-state *(key)*
 
-Steps through a list on every press, e.g. a fan off → 1 → 2 → 3 → off, a heating mode or a list of scenes, and shows the one the device reports.
+Chooses from a list, e.g. a fan's speeds, a heating mode or scenes, and shows the state the device reports.
+
+- **From three states on, short presses go through the list and holding the key selects.** Looking switches nothing: a pulsing frame says that the key shows a choice, a ring marks its dot, and the dot of the real state stays white. Hold the key for half a second until the frame is full to select. Without that the key goes back after 5 seconds.
+- **With two states** a press simply switches. In a multi action the key always goes to the next state at once.
 
 - Each state has a name, an icon and a colour; dots under the name show where you are in the list. The short panel shows the states in one line; a click opens them in the settings window.
 - **With Home Assistant:** pick a *select* or *input select*. Its options become the states; remove the ones the key should skip. *How it works:* HA-C calls `select.select_option` with the next option.
-- **Covers** step through open, 50 % and closed; add any other position as a state with its number (0 closed, 100 open). While the cover moves, the state it left pulses; a press then stops it, and the next one goes on with the list. Garage doors and gates ask before they open.
+- **Covers** step through open, 50 % and closed; add any other position as a state with its number (0 closed, 100 open). While the cover moves, the key shows how far it is; a press then stops it. With two states, garage doors and gates ask before they open; from three on, holding is enough.
 - **With MQTT:** "Add …" takes the value the device reports right now into the list.
 
 ### A second action on a long press
@@ -104,6 +107,7 @@ The Switch, Value, Trigger and Multi-state keys can do something else when you h
 
 - **With Home Assistant:** any entity. A light, plug, cover or lock is switched; a scene, script, button or automation is run. A check mark confirms it, an exclamation mark on red says it failed.
 - **With MQTT:** a topic and a fixed payload.
+- On a Multi-state key only with two states: from three on, holding selects a state.
 - A short press then acts when you let go, not when you press. Keys without a second action act at once, as before.
 - Before it unlocks a lock or opens a garage door or gate, the key asks ("Press again"). In a multi action only the normal press runs.
 

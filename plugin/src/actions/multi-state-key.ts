@@ -1,4 +1,5 @@
-// Multi-state key: steps through a list of values (fan off → 1 → 2 → 3, a mode, a scene list)
+// Multi-state key: chooses from a list of values (fan off → 1 → 2 → 3, a mode, a scene list): short
+// presses look through them, holding the key selects (browse.ts); with only two it simply switches,
 // and shows the current one with its own name, icon and colour: the options of an HA select
 // (select_option), the positions of a cover (while it moves, its icon and a number show how far it is; a press then stops
 // it), or values sent to an MQTT topic. The next state shows at once and goes back if
@@ -14,12 +15,14 @@ import { coverCall, coverIndex, coverPosition, coverText, stoppable } from "../h
 import { domainOf, haName, haSelectService, opensUp } from "../ha/entities";
 import { haIconPath } from "../ha/icons";
 import { broker } from "../mqtt/connection";
-import { nextIndex, stateCommand, stateIndex, stateOptions } from "../mqtt/multi-state";
+import { nextIndex, stateCommand, stateIndex, stateOptions, type StateOption } from "../mqtt/multi-state";
 import { readValue } from "../mqtt/payload";
 import { ACCENT, dimmed } from "../render/svg";
 import { renderArmedKey } from "../render/armed-key";
 import { pulseAt, renderKeyHint } from "../render/switch-key";
+import { renderBrowseKey } from "../render/browse-key";
 import { Armed } from "./armed";
+import { Browse } from "./browse";
 import { livingPosition } from "../transition/living";
 import { transitions } from "../transition/shared";
 import { atPosition } from "../transition/transition";
@@ -63,6 +66,9 @@ export class MultiStateKey extends TopicKey<MultiStateKeySettings> {
     /** Its text when that was none of the states ("37 %"). */
     private readonly settledText = new Map<string, string | undefined>();
     private readonly ticker = new FrameTicker(100);
+    private readonly browse = new Browse();
+    /** The frame of the state looked at pulses, and fills while the key is held. */
+    private readonly browseTicker = new FrameTicker(50);
 
     protected override readonly haCapable = true;
 
@@ -123,17 +129,16 @@ export class MultiStateKey extends TopicKey<MultiStateKeySettings> {
 
     protected override render(inst: KeyInstance<MultiStateKeySettings>): void {
         super.render(inst);
-        if (!this.moving(inst)) {
-            this.movingSince.delete(inst.id);
-            return;
-        }
-        if (!this.movingSince.has(inst.id)) this.movingSince.set(inst.id, Date.now());
+        const changing = () => this.moving(inst) || (this.isCover(inst) && coverNow(inst.settings.entityId!)?.changing === true);
+        if (!this.moving(inst)) this.movingSince.delete(inst.id);
+        if (!changing()) return;
+        if (this.moving(inst) && !this.movingSince.has(inst.id)) this.movingSince.set(inst.id, Date.now());
         // Frames until it stands still; the last one draws the icon in full again
         this.ticker.run(inst.id, () => {
-            const moving = this.moving(inst);
-            if (!moving) this.movingSince.delete(inst.id);
+            const more = changing();
+            if (!this.moving(inst)) this.movingSince.delete(inst.id);
             super.render(inst);
-            return moving;
+            return more;
         });
     }
 
@@ -152,23 +157,78 @@ export class MultiStateKey extends TopicKey<MultiStateKeySettings> {
 
     protected override stateShown(inst: KeyInstance<MultiStateKeySettings>): string | undefined {
         const index = this.shown(inst);
-        return this.armed.has(inst.id) || (index < 0 && !this.isCover(inst)) ? undefined : String(index);
+        return this.armed.has(inst.id) || this.browse.at(inst.id) !== undefined || (index < 0 && !this.isCover(inst)) ? undefined : String(index);
+    }
+
+    /** Whether short presses only look: from three states on, or when the present one is none of the two. */
+    private browses(inst: KeyInstance<MultiStateKeySettings>): boolean {
+        const s = inst.settings;
+        const count = stateOptions(s.states).length;
+        // Without a topic to read, the present state is only known after the first press
+        const readable = this.source(inst) === "ha" || !!s.stateTopic?.trim();
+        return count > 2 || (count === 2 && readable && this.current(inst) < 0);
+    }
+
+    /** A press now stops the cover. */
+    private stops(inst: KeyInstance<MultiStateKeySettings>): boolean {
+        return this.isCover(inst) && this.moving(inst) && stoppable(this.entity(inst));
+    }
+
+    protected override ownHold(inst: KeyInstance<MultiStateKeySettings>): "hold" | "now" | undefined {
+        if (this.browse.at(inst.id) !== undefined) return "hold";
+        if (stateOptions(inst.settings.states).length > 2 && this.stops(inst)) return "now";
+        return this.browses(inst) ? "hold" : undefined;
+    }
+
+    protected override pressed(inst: KeyInstance<MultiStateKeySettings>, down: boolean): void {
+        if (down) this.browse.down(inst.id);
+        else this.browse.up(inst.id);
+    }
+
+    protected override held(inst: KeyInstance<MultiStateKeySettings>): void {
+        const index = this.browse.at(inst.id);
+        if (index === undefined || !stateOptions(inst.settings.states)[index]) return;
+        this.browse.end(inst.id);
+        // Looked for and held: a garage door needs no further question
+        this.choose(inst, index);
+    }
+
+    /** Shows a state to choose until it is selected or nothing is pressed for a while. */
+    private look(inst: KeyInstance<MultiStateKeySettings>, index: number): void {
+        this.browse.show(inst.id, index);
+        this.render(inst);
+        this.browseTicker.run(inst.id, () => {
+            const looking = this.browse.at(inst.id) !== undefined;
+            super.render(inst);
+            return looking;
+        });
     }
 
     protected override press(inst: KeyInstance<MultiStateKeySettings>, inMulti: boolean): void {
         const s = inst.settings;
         const options = stateOptions(s.states);
         const cover = this.isCover(inst);
-        if (cover && this.moving(inst) && stoppable(this.entity(inst))) return this.stop(inst);
+        const looking = this.browse.at(inst.id);
+        if (!inMulti && looking !== undefined) return this.look(inst, nextIndex(looking, options.length));
+        if (this.stops(inst)) return this.stop(inst);
         const current = this.current(inst);
         // Stopped on the way: on from the state it was sent to
         const stopped = cover && current < 0 ? this.targets.get(inst.id)?.index : undefined;
         const next = nextIndex(stopped !== undefined && stopped < options.length ? stopped : current, options.length);
+        if (!inMulti && this.browses(inst)) return this.look(inst, next);
         if (cover && next >= 0) {
             const opens = opensUp(s.entityId!, this.entity(inst), !["closed", "0"].includes(options[next].value));
             if (opens && !inMulti && !this.armed.confirm(inst.id)) return this.render(inst);
             this.armed.forget(inst.id);
         }
+        this.choose(inst, next);
+    }
+
+    /** Switch to one of the states. */
+    private choose(inst: KeyInstance<MultiStateKeySettings>, next: number): void {
+        const s = inst.settings;
+        const options = stateOptions(s.states);
+        const cover = this.isCover(inst);
         const fromHa = this.source(inst) === "ha";
         if (fromHa) {
             const call = next >= 0 && s.entityId ? (cover ? coverCall(options[next].value) : haSelectService(s.entityId, options[next].value)) : undefined;
@@ -215,6 +275,8 @@ export class MultiStateKey extends TopicKey<MultiStateKeySettings> {
 
     protected override disappeared(inst: KeyInstance<MultiStateKeySettings>): void {
         this.ticker.stop(inst.id);
+        this.browseTicker.stop(inst.id);
+        this.browse.end(inst.id);
         this.movingSince.delete(inst.id);
         this.settled.delete(inst.id);
         this.settledText.delete(inst.id);
@@ -226,6 +288,37 @@ export class MultiStateKey extends TopicKey<MultiStateKeySettings> {
         this.sent.delete(inst.id);
     }
 
+    private nameOf(inst: KeyInstance<MultiStateKeySettings>, o: StateOption): string {
+        const e = this.source(inst) === "ha" ? this.entity(inst) : undefined;
+        return o.label?.trim() || (e ? ha.stateText(e, o.value) : o.value);
+    }
+
+    /** Home Assistant's icons for the cover closed and open. */
+    private ends(inst: KeyInstance<MultiStateKeySettings>): string[] {
+        return (["closed", "open"] as const).map((end) => haIconPath(this.entity(inst), [], end) ?? "");
+    }
+
+    /** One of the states to choose. */
+    private browseImage(inst: KeyInstance<MultiStateKeySettings>, options: StateOption[], index: number): string {
+        const o = options[index];
+        const fromHa = this.source(inst) === "ha";
+        const cover = this.isCover(inst);
+        const position = !cover ? undefined : o.value === "open" ? 100 : o.value === "closed" ? 0 : coverPosition(o.value);
+        const ends = cover ? this.ends(inst) : [];
+        const icon = mdiPath(o.icon) ?? mdiPath(options.find((x) => x.icon)?.icon) ?? (cover ? ends[position === 0 ? 0 : 1] : fromHa ? haIconPath(this.entity(inst), [], o.value) : undefined);
+        const image = renderBrowseKey({
+            index,
+            current: this.current(inst),
+            count: options.length,
+            icon: icon || mdiFan,
+            color: o.color || ACCENT,
+            text: this.nameOf(inst, o),
+            pulse: pulseAt(Date.now()),
+            held: this.browse.held(inst.id),
+        });
+        return position !== undefined && icon && ends.includes(icon) ? atPosition(image, ends[0], ends[1], position / 100) : image;
+    }
+
     protected override image(inst: KeyInstance<MultiStateKeySettings>): string {
         const s = inst.settings;
         const t = (k: string) => streamDeck.i18n.t(k);
@@ -235,6 +328,8 @@ export class MultiStateKey extends TopicKey<MultiStateKeySettings> {
         const options = stateOptions(s.states);
         if (!fromHa && !s.stateTopic?.trim() && !s.commandTopic?.trim()) return renderKeyHint(t("key.choose_topic"), mdiFormatListNumbered);
         if (!options.length) return renderKeyHint(t("key.add_states"), mdiFormatListNumbered);
+        const looking = this.browse.at(inst.id);
+        if (looking !== undefined && options[looking] && !this.isOffline(inst)) return this.browseImage(inst, options, looking);
         const index = this.shown(inst);
         const o = index >= 0 ? options[index] : undefined;
         const since = this.movingSince.get(inst.id);
@@ -242,20 +337,23 @@ export class MultiStateKey extends TopicKey<MultiStateKeySettings> {
         const between = !o && this.isCover(inst) ? this.settledText.get(inst.id) : undefined;
         // Home Assistant's icon while a cover moves is an arrow; the key keeps that of the state it shows
         const coverEnd = this.isCover(inst) && (o || between) ? (o?.value === "closed" || o?.value === "0" ? "closed" : "open") : undefined;
-        const color = o?.color || (between ? "#c8c8cc" : ACCENT);
+        // From between the states there is no colour to keep: that of the state it goes to
+        const target = between && this.moving(inst) ? coverPositions.ride(s.entityId!).target : undefined;
+        const goal = target === undefined ? undefined : options.find((x) => (x.value === "open" ? 100 : x.value === "closed" ? 0 : coverPosition(x.value)) === target);
+        const color = o?.color || (goal ? goal.color || ACCENT : between ? "#c8c8cc" : ACCENT);
         const icon = mdiPath(o?.icon) ?? mdiPath(options.find((x) => x.icon)?.icon) ?? (fromHa ? haIconPath(this.entity(inst), [], coverEnd) : undefined) ?? mdiFan;
         if (this.armed.has(inst.id)) return renderArmedKey(icon, color, t("key.press_again"));
         // On its way a cover shows how far it is: as a number, and the icon moves along if it can (it pulses otherwise)
         const now = this.isCover(inst) && !this.isOffline(inst) ? coverNow(s.entityId ?? "") : undefined;
         const percent = now?.moving ? `${Math.round(now.position)} %` : undefined;
-        const ends = (["closed", "open"] as const).map((end) => haIconPath(this.entity(inst), [], end) ?? "");
+        const ends = this.ends(inst);
         const living = now !== undefined && transitions.enabled && ends.includes(icon) && livingPosition(ends[0], ends[1]) !== undefined;
         const image = renderMultiStateKey({
             index: between || percent ? options.length : index,
             count: options.length,
             icon,
             color: since === undefined || (living && now.moving) ? color : dimmed(color, pulseAt(Date.now() - since)),
-            text: percent ?? (o ? o.label?.trim() || (fromHa && this.entity(inst) ? ha.stateText(this.entity(inst)!, o.value) : o.value) : between || s.label?.trim() || readable(fromHa ? (this.entity(inst) && ha.stateText(this.entity(inst)!)) : readValue(this.payload(s.stateTopic), s.field)) || (fromHa ? haName(this.entity(inst)) : undefined)),
+            text: percent ?? (o ? this.nameOf(inst, o) : between || s.label?.trim() || readable(fromHa ? (this.entity(inst) && ha.stateText(this.entity(inst)!)) : readValue(this.payload(s.stateTopic), s.field)) || (fromHa ? haName(this.entity(inst)) : undefined)),
             offline: this.isOffline(inst),
             colorCaption: s.colorCaption === true,
         });

@@ -198,6 +198,12 @@ export abstract class TopicKey<S extends TopicKeySettings> extends SingletonActi
             return;
         }
         if (this.longArmed.has(inst.id)) return this.runLong(inst);
+        const own = ev.payload.isInMultiAction ? undefined : this.ownHold(inst);
+        if (own === "now") return this.press(inst, false);
+        if (own === "hold") {
+            this.longPress.down(inst.id, () => this.held(inst));
+            return this.pressed(inst, true);
+        }
         // Nobody holds a key in a multi action
         if (ev.payload.isInMultiAction || inst.settings.longAction !== "run") return this.press(inst, ev.payload.isInMultiAction);
         this.longPress.down(inst.id, () => this.runLong(inst));
@@ -205,8 +211,23 @@ export abstract class TopicKey<S extends TopicKeySettings> extends SingletonActi
 
     override onKeyUp(ev: KeyUpEvent<S>): void {
         const inst = this.instances.get(ev.action.id);
-        if (inst && this.longPress.up(inst.id)) this.press(inst, false);
+        if (!inst) return;
+        this.pressed(inst, false);
+        if (this.longPress.up(inst.id)) this.press(inst, false);
     }
+
+    /**
+     * A key that uses holding for itself instead of the second action: "hold" (held() runs, a short
+     * press acts on release), "now" (this press acts at once); undefined: as the settings say.
+     */
+    protected ownHold(_inst: KeyInstance<S>): "hold" | "now" | undefined {
+        return undefined;
+    }
+
+    protected held(_inst: KeyInstance<S>): void {}
+
+    /** The key went down (only with ownHold() "hold") or up. */
+    protected pressed(_inst: KeyInstance<S>, _down: boolean): void {}
 
     /** The second action: an HA entity is run once or switched, whichever it can; MQTT sends a message. */
     private runLong(inst: KeyInstance<S>): void {

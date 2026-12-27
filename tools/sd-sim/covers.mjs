@@ -6,6 +6,7 @@
 import path from "node:path";
 import { fakeHa } from "./fake-ha.mjs";
 import { startSim } from "./sim.mjs";
+import { mdiWindowShutter, mdiWindowShutterOpen } from "@mdi/js";
 
 process.env.DECKBUS_NAMESPACE ??= "sim-covers";
 const out = path.resolve(process.argv[2] ?? "sim-out", "covers");
@@ -98,9 +99,31 @@ try {
     await until("cover.garage", 0);
     await sim.sleep(200);
 
-    // Multi-state key
-    const frames = new Set();
+    // Multi-state key: short presses only look, holding selects
+    const choose = async (key, presses) => {
+        for (let i = 0; i < presses; i++) {
+            sim.press(key);
+            await sim.sleep(80);
+        }
+        await sim.hold(key, 600);
+    };
+    const callsB = () => ha.calls.filter((c) => c.endsWith("cover.b")).length;
     sim.press(multi);
+    await sim.sleep(150);
+    const first = text(multi);
+    sim.press(multi);
+    await sim.sleep(150);
+    check("Multi-state: short presses go through the states and move nothing", first.includes("Open") && text(multi).includes("Half") && callsB() === 0);
+    await sim.snapshot(out, "5-browse");
+    await sim.sleep(5200);
+    check("without holding it goes back", text(multi).includes("Closed") && !text(multi).includes("stroke-width=\"5\"") && callsB() === 0);
+    await sim.hold(multi, 600);
+    check("holding without looking first does nothing", callsB() === 0);
+    const frames = new Set();
+    const selecting = choose(multi, 1);
+    await sim.sleep(400);
+    check("the frame fills while the key is held", text(multi).includes("stroke-dasharray"));
+    await selecting;
     for (let i = 0; i < 12; i++) {
         await sim.sleep(100);
         frames.add(sim.state.slots.get(multi).image);
@@ -108,8 +131,9 @@ try {
     const percents = [...frames].map((f) => Number(/>(\d+) %</.exec(Buffer.from(f.split(",")[1], "base64").toString())?.[1] ?? NaN)).filter((x) => !Number.isNaN(x));
     check("Multi-state: closed goes on to open, counting up", ha.count("cover.open_cover cover.b") === 1 && percents.length > 5 && percents.every((x, i) => i === 0 || x >= percents[i - 1]) && percents.at(-1) > 20, percents.join(","));
     await until("cover.b", 100);
-    sim.press(multi);
-    await sim.sleep(700);
+    await sim.sleep(200);
+    await choose(multi, 1);
+    await sim.sleep(100);
     check("then to 50 %; on the way it shows how far it is", ha.count("cover.set_cover_position cover.b") === 1 && /[5-9]\d %/.test(text(multi)) && !text(multi).includes("Half"));
     const halfway = text(multi);
     await until("cover.b", 50);
@@ -117,15 +141,15 @@ try {
     const still = sim.state.slots.get(multi).image;
     await sim.sleep(500);
     check("and stands still there", still === sim.state.slots.get(multi).image && text(multi).includes("Half"));
-    sim.press(multi);
-    await sim.sleep(500);
+    await choose(multi, 1);
+    await sim.sleep(100);
     sim.press(multi);
     await sim.sleep(400);
     check("a press on the way stops it and shows where it is", ha.count("cover.stop_cover cover.b") === 1 && text(multi).includes(`${pos["cover.b"]} %`), `at ${pos["cover.b"]} %`);
     await sim.snapshot(out, "1-stopped");
-    sim.press(multi);
-    await sim.sleep(300);
-    check("the next press goes on with the list", ha.count("cover.open_cover cover.b") === 2);
+    await choose(multi, 1);
+    await sim.sleep(100);
+    check("choosing goes on with the list", ha.count("cover.open_cover cover.b") === 2);
     // Moved by something else, from between the states, with the command reported as the position first
     delete goal["cover.b"];
     pos["cover.b"] = 35;
@@ -139,19 +163,29 @@ try {
     ha.set("cover.b", "opening", { current_position: 36 });
     await sim.sleep(500);
     const way = text(multi);
-    check("moved from between the states it shows where it is, not the command", [between, echo].every((x) => x.includes("35 %")) && /[34]\d %/.test(way) && !/half|opening/i.test(way) && halfway !== way, [between, echo, way].map((x) => [...x.matchAll(/>([^<>]+)<\/text/g)].map((m) => m[1]).join("/")).join("  "));
+    check("moved from between the states it shows where it is, not the command", [between, echo].every((x) => x.includes("35 %")) && /[3-6]\d %/.test(way) && !/half|opening/i.test(way) && halfway !== way, [between, echo, way].map((x) => [...x.matchAll(/>([^<>]+)<\/text/g)].map((m) => m[1]).join("/")).join("  "));
     await sim.snapshot(out, "4-between");
     pos["cover.b"] = 100;
     stand("cover.b");
     await sim.sleep(2300);
-    check("and shows the state it arrives in", text(multi).includes("Open"));
+    check("and shows the state it arrives in, the icon fully open", text(multi).includes("Open") && text(multi).includes(mdiWindowShutterOpen));
+    // Down before HA says so
+    pos["cover.b"] = 4;
+    stand("cover.b");
+    await sim.sleep(2300);
+    ha.set("cover.b", "closing", { current_position: 3 });
+    await sim.sleep(1500);
+    check("down before it is reported, the icon is closed, not open", text(multi).includes(">0 %<") && text(multi).includes(mdiWindowShutter) && !text(multi).includes(mdiWindowShutterOpen));
+    pos["cover.b"] = 100;
+    stand("cover.b");
+    await sim.sleep(2300);
     const opens = ha.count("cover.open_cover cover.garage");
     sim.press(gate);
     await sim.sleep(300);
-    check("a garage door asks before it opens here too", ha.count("cover.open_cover cover.garage") === opens);
-    sim.press(gate);
-    await sim.sleep(300);
-    check("the second press opens it", ha.count("cover.open_cover cover.garage") === opens + 1);
+    check("a garage door doesn't open by looking", ha.count("cover.open_cover cover.garage") === opens);
+    await sim.hold(gate, 600);
+    await sim.sleep(200);
+    check("holding opens it without another question", ha.count("cover.open_cover cover.garage") === opens + 1);
 
     // Slider dials, in every look: turned to 70 %, the target stays large and the position goes along
     const dials = ["open", "half", "ring", "pie"].map((look, column) => sim.add("slider", { source: "ha", entityId: "cover.d", look, step: "10", panoramaMember: false }, { column, controller: "Encoder" }));

@@ -1,5 +1,7 @@
 // HA-C's lines in the short PI that open the settings window (the button itself is the kit's <pi-more>):
 // <hac-states-summary>: the Multi-state states in one line, opening the window at them.
+// <hac-multi-press>: what is inside (the long press' second action) only while the key has fewer than
+//   three states; with more, holding the key selects a state, and a line says so.
 // <hac-sources>: one line per connection (Home Assistant, MQTT broker) with its state; a click
 //   opens the window at the connections. While nothing is set up it asks for that instead.
 import { escapeHtml, openSettingsWindow, sd, showSettingsInline, t } from "@rocklobster42195/streamdeck-kit/pi";
@@ -37,6 +39,32 @@ export class HacStatesSummary extends HTMLElement {
                 ${chips ? `<span class="hac-states-chips">${chips}</span>` : ""}
                 <span class="pi-hint">${escapeHtml(t("pi.states_edit"))}</span>
             </button>`;
+    }
+}
+
+export class HacMultiPress extends HTMLElement {
+    private off: (() => void) | undefined;
+
+    connectedCallback(): void {
+        this.off = sd.onSettings(() => this.render());
+        this.render();
+    }
+
+    disconnectedCallback(): void {
+        this.off?.();
+    }
+
+    private render(): void {
+        const raw = (sd.settings as Record<string, unknown>).states;
+        const browses = Array.isArray(raw) && (raw as { value?: string }[]).filter((s) => s?.value?.trim()).length > 2;
+        let hint = this.querySelector<HTMLElement>(":scope > .hac-multi-press");
+        if (!hint) {
+            hint = document.createElement("div");
+            hint.className = "pi-hint hac-sub-hint hac-multi-press";
+            hint.textContent = t("pi.multi_press_hint");
+            this.prepend(hint);
+        }
+        for (const child of this.children) (child as HTMLElement).hidden = child === hint ? !browses : browses;
     }
 }
 

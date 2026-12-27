@@ -73,6 +73,9 @@ try {
 
     for (const want of ["low", "medium", "high", "off"]) {
         sim.press(fan);
+        await sim.sleep(80);
+        if (want === "medium") await sim.snapshot(out, "4-fan-browse");
+        await sim.hold(fan, 600);
         await sim.waitFor(() => received.some((m) => m.topic === "zigbee2mqtt/Ventilator/set" && m.payload.includes(`"${want}"`)), 3000, `fan ${want}`);
         await sim.sleep(400);
         if (want === "medium") await sim.snapshot(out, "3-fan-medium");

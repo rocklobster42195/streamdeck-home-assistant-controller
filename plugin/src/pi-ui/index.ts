@@ -12,7 +12,7 @@ import { HacHaAttribute, HacHaEntity } from "./ha-fields";
 import { HacJsonField } from "./json-field";
 import { HacLivingIcons } from "./living-icons";
 import { HacSecret } from "./secret-field";
-import { HacSources, HacStatesSummary } from "./more";
+import { HacSources, HacMultiPress, HacStatesSummary } from "./more";
 import { initStatesCurrent } from "./states-current";
 import { initStateLabels } from "./state-labels";
 import { HacTest } from "./test-button";
@@ -41,6 +41,7 @@ sd.onReady(() => {
     customElements.define("hac-usage", HacUsage);
     customElements.define("hac-test-message", HacTestMessage);
     customElements.define("hac-states-summary", HacStatesSummary);
+    customElements.define("hac-multi-press", HacMultiPress);
     initChoiceOptions(CHOICE_ICONS);
     initConditionalVisibility();
     initFilledVisibility();
